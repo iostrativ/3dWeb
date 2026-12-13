@@ -1,0 +1,278 @@
+import * as THREE from 'three';
+
+// choice.js — Lesson 05, the choice. Written only against the tree that
+// subject.js returns from choices(), so it works for any subject: the next
+// subject is a new subject.js and this file never changes.
+//
+// tree:   { name, currency, levels, start, items, onLevel? }
+// item:   { name, details, price, taken, targets, shot?, children? | options? }
+// target: { mesh } or { mesh, ids: [instance numbers] }
+// option: { name, swatch, price, taken, apply(color) }
+
+const ORANGE = '#ff7a12';
+const GREY = '#8f8e8a';
+
+const collect = (obj, out) => { obj.traverse(o => { if (o.isMesh) out.push(o); }); return out; };
+const isDescendant = (a, b) => { let p = a; while (p) { if (p === b) return true; p = p.parent; } return false; };
+
+export function makeChoice({ camera, renderer, tree, flight }) {
+  const canvas = renderer.domElement;
+  const M = new THREE.Matrix4();
+  const ray = new THREE.Raycaster();
+  const ndc = new THREE.Vector2();
+  let mx = 0, my = 0;
+
+  // ---- the tree, flattened: every item knows its level ----
+  const entries = []; // { item, level }
+  const walkItems = (list, lv) => {
+    for (const item of list) {
+      entries.push({ item, level: lv });
+      if (item.children) walkItems(item.children, lv + 1);
+    }
+  };
+  walkItems(tree.items, 0);
+
+  // mesh -> { item, level, target }. A group's meshes belong to its item, but
+  // not the meshes of another item of the same level nested inside it: when
+  // two claims meet, the deeper container wins.
+  const owner = new Map();
+  for (const e of entries) for (const t of e.item.targets ?? []) {
+    const meshes = t.mesh.isMesh ? [t.mesh] : collect(t.mesh, []);
+    for (const m of meshes) {
+      const cur = owner.get(m);
+      if (!cur || isDescendant(t.mesh, cur.target.mesh)) owner.set(m, { ...e, target: t, mesh: m });
+    }
+  }
+
+  // every mesh gets its own copy of its material first, so lighting one part
+  // never lights every part that shares it
+  for (const o of owner.values()) {
+    o.mesh.material = o.mesh.material.clone();
+    o.mesh.userData.baseColor = o.mesh.material.color.clone();
+  }
+
+  const meshesOf = item => [...owner.values()].filter(o => o.item === item).map(o => o.mesh);
+
+  // taken items are grey from their own level down
+  const grey = item => {
+    for (const m of meshesOf(item)) m.material.color.set(GREY);
+    for (const c of item.children ?? []) grey(c);
+  };
+  for (const e of entries) if (e.item.taken) grey(e.item);
+
+  // ---- lighting: emissive on meshes, setColorAt on instances ----
+  const setEmissive = (item, on) => {
+    for (const o of owner.values()) {
+      if (o.item !== item) continue;
+      if (o.target.ids) {
+        const c = new THREE.Color(on ? ORANGE : '#ffffff');
+        for (const id of o.target.ids) o.mesh.setColorAt(id, c);
+        o.mesh.instanceColor.needsUpdate = true;
+      } else {
+        o.mesh.material.emissive.set(on ? ORANGE : '#000000');
+        o.mesh.material.emissiveIntensity = on ? 0.45 : 1;
+      }
+    }
+  };
+
+  // ---- the interface, all of it class="ui" so ?clean=1 hides it ----
+  const mk = (tag, cls, id) => {
+    const el = document.createElement(tag);
+    el.className = cls;
+    if (id) el.id = id;
+    document.body.appendChild(el);
+    return el;
+  };
+  const title = mk('div', 'ui', 'choice-title');
+  const card = mk('div', 'ui', 'choice-card');
+  card.hidden = true;
+  const back = mk('button', 'ui', 'choice-back');
+  back.textContent = '← Back';
+  back.hidden = true;
+  const fin = mk('div', 'ui', 'choice-final');
+  fin.hidden = true;
+
+  // ---- state ----
+  let level = 0;
+  let hovered = null;
+  let chosen = null;
+  let mouse = { x: 0, y: 0 };
+
+  const setTitle = () => { title.textContent = `Choose your ${tree.levels[level]}`; };
+  setTitle();
+
+  // ---- hover: raycast only the meshes of the current level, and when the
+  // ray falls between small instances take the instance whose centre is
+  // nearest the mouse on screen, within 14 px ----
+  const pickMeshes = () => [...owner.values()].filter(o => o.level === level).map(o => o.mesh);
+
+  const nearestInstanceItem = () => {
+    let best = null, bd = 14;
+    const v = new THREE.Vector3();
+    for (const o of owner.values()) {
+      if (o.level !== level || !o.target.ids) continue;
+      for (const id of o.target.ids) {
+        o.mesh.getMatrixAt(id, M);
+        v.setFromMatrixPosition(M);
+        o.mesh.localToWorld(v);
+        v.project(camera);
+        const d = Math.hypot((v.x * 0.5 + 0.5) * innerWidth - mx, (-v.y * 0.5 + 0.5) * innerHeight - my);
+        if (d < bd) { bd = d; best = o.item; }
+      }
+    }
+    return best;
+  };
+
+  const updateHover = () => {
+    ray.setFromCamera(ndc, camera);
+    const hits = ray.intersectObjects(pickMeshes(), false);
+    let next = hits.length ? owner.get(hits[0].object)?.item ?? null : null;
+    if (!next) next = nearestInstanceItem();
+
+    const lit = i => i && !i.taken && !i.chosenOption; // a chosen finish shows its own colour
+    if (next !== hovered) {
+      if (lit(hovered)) setEmissive(hovered, false);
+      hovered = next;
+      if (lit(hovered)) setEmissive(hovered, true);
+    }
+    if (hovered) {
+      card.hidden = false;
+      card.innerHTML = hovered.taken
+        ? `<b>${hovered.name}</b><br>Taken`
+        : `<b>${hovered.name}</b><br>${hovered.details ?? ''}<br>${tree.currency}${hovered.price}`;
+      card.style.left = Math.min(mouse.x + 16, innerWidth - 250) + 'px';
+      card.style.top = Math.min(mouse.y + 16, innerHeight - 110) + 'px';
+    } else {
+      card.hidden = true;
+    }
+  };
+
+  canvas.addEventListener('mousemove', ev => {
+    mx = mouse.x = ev.clientX;
+    my = mouse.y = ev.clientY;
+    ndc.set((mx / innerWidth) * 2 - 1, -(my / innerHeight) * 2 + 1);
+    updateHover();
+  });
+
+  // ---- a click flies (flight.js) to the item's shot, or frames the item
+  // from where you look now, and opens its children; on the last level it
+  // opens the final card ----
+  const flyTo = item => {
+    const shot = typeof item.shot === 'function' ? item.shot() : item.shot;
+    if (shot) { flight.to(shot); return; }
+    const box = new THREE.Box3();
+    for (const m of meshesOf(item)) box.expandByObject(m);
+    const c = box.getCenter(new THREE.Vector3());
+    const r = box.getSize(new THREE.Vector3()).length() / 2;
+    const dist = r / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2)) * 1.2;
+    const dir = camera.position.clone().sub(c).normalize();
+    flight.to({ pos: c.clone().addScaledVector(dir, dist).toArray(), target: c.toArray(), fov: camera.fov });
+  };
+
+  const closeFinal = () => {
+    fin.hidden = true;
+    if (level === 0) back.hidden = true;
+  };
+
+  const openFinal = item => {
+    chosen = null;
+    fin.hidden = false;
+    back.hidden = false;
+    fin.innerHTML = `
+      <h2>Your ${tree.levels[tree.levels.length - 1]}</h2>
+      <p class="path">${[tree.name, item.name].join(' · ')}</p>
+      <div class="opts"></div>
+      <p class="total"></p>
+      <div class="row">
+        <button class="act" data-a="another">Choose another</button>
+        <button class="act" data-a="confirm">Confirm</button>
+      </div>
+      <div id="stamp" hidden>CONFIRMED</div>`;
+    const opts = fin.querySelector('.opts');
+    const renderTotal = () => {
+      fin.querySelector('.total').textContent =
+        `Total ${tree.currency}${(item.price ?? 0) + (chosen?.price ?? 0)}`;
+    };
+    for (const o of item.options) {
+      const b = document.createElement('button');
+      b.className = 'opt';
+      b.disabled = o.taken;
+      b.innerHTML = `<span class="sw" style="background:${o.swatch}"></span>` +
+        `<span>${o.name}${o.taken ? ' · Taken' : ''} · ${tree.currency}${o.price}</span>`;
+      b.onclick = () => {
+        if (o.taken) return;
+        chosen = o;
+        item.chosenOption = o;
+        setEmissive(item, false); // a chosen finish shows its own colour
+        o.apply(o.swatch);
+        opts.querySelectorAll('.opt').forEach(x => x.classList.remove('sel'));
+        b.classList.add('sel');
+        renderTotal();
+      };
+      opts.appendChild(b);
+    }
+    fin.querySelector('[data-a=another]').onclick = closeFinal;
+    fin.querySelector('[data-a=confirm]').onclick = () => {
+      fin.querySelector('#stamp').hidden = false;
+    };
+    renderTotal();
+  };
+
+  const descend = item => {
+    level++;
+    setTitle();
+    back.hidden = false;
+    tree.onLevel?.(level);
+  };
+
+  canvas.addEventListener('click', () => {
+    if (!hovered || hovered.taken || !fin.hidden) return;
+    flyTo(hovered);
+    if (hovered.options) openFinal(hovered);
+    else if (hovered.children) descend(hovered);
+  });
+
+  // ---- Back and Esc go one level up ----
+  const up = () => {
+    if (!fin.hidden) { closeFinal(); return; }
+    if (level > 0) {
+      level--;
+      setTitle();
+      back.hidden = level === 0;
+      tree.onLevel?.(level);
+    }
+  };
+  back.onclick = up;
+  addEventListener('keydown', ev => { if (ev.key === 'Escape') up(); });
+
+  // ---- aim(name): the screen point of the part's biggest mesh, for the
+  // Lesson 06 tour and for checks; the tour verifies it with the same
+  // raycast before it clicks ----
+  const aim = name => {
+    let best = null, bv = -1;
+    for (const o of owner.values()) {
+      if (o.item.name !== name || o.target.ids) continue;
+      const s = new THREE.Box3().setFromObject(o.mesh).getSize(new THREE.Vector3());
+      const v = s.x * s.y * s.z;
+      if (v > bv) { bv = v; best = o.mesh; }
+    }
+    const c = new THREE.Box3().setFromObject(best).getCenter(new THREE.Vector3()).project(camera);
+    return { x: (c.x * 0.5 + .5) * innerWidth, y: (-c.y * 0.5 + .5) * innerHeight };
+  };
+
+  // ---- counts for the console line: every item of every level, options
+  // included ----
+  let nItems = 0, nTaken = 0;
+  const count = list => {
+    for (const i of list) {
+      nItems++;
+      if (i.taken) nTaken++;
+      nItems += i.options?.length ?? 0;
+      nTaken += (i.options ?? []).filter(o => o.taken).length;
+      if (i.children) count(i.children);
+    }
+  };
+  count(tree.items);
+
+  return { counts: { items: nItems, taken: nTaken }, aim };
+}

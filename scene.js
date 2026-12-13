@@ -1,0 +1,188 @@
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { info, buildSubject, look as subjectLook, context, shots, choices } from './subject.js';
+import { makeClock, makeFlight, shotPos, rec } from './flight.js';
+import { makeChoice } from './choice.js';
+
+// Real metres everywhere: 1 unit = 1 metre.
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const SKY = new THREE.Color('#8fbde4');
+scene.background = SKY;
+scene.fog = new THREE.Fog(SKY, 30, 500);
+
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 5000);
+camera.position.set(2.6, 1.7, 3.2);
+
+// Sun
+const sun = new THREE.DirectionalLight('#fff6e8', 2.4);
+sun.position.set(4, 6, -4);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+scene.add(sun);
+
+// Sky and ground light
+const hemi = new THREE.HemisphereLight('#cfe4ff', '#8a8478', 0.9);
+scene.add(hemi);
+
+// Flat ground, 4 km wide (Lesson 01)
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(4000, 4000),
+  new THREE.MeshStandardMaterial({ color: '#a3a099', roughness: 0.95, metalness: 0 })
+);
+ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
+scene.add(ground);
+
+// ---------- the subject ----------
+const subject = buildSubject();
+scene.add(subject.root);
+
+// bounding box for framing, near/far and the shadow box
+const box = new THREE.Box3().setFromObject(subject.root);
+const size = box.getSize(new THREE.Vector3());
+const centre = box.getCenter(new THREE.Vector3());
+const R = size.length() / 2;
+const dist = R / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2)) * 1.1;
+
+// ---------- look: one preset per time of day ----------
+const LOOKS = {
+  studio: { sky: '#d9d6d0', ground: '#cfcac2', sun: '#fff4e6', sunI: 2.0, hemi: 0.7, dir: [0.5, 1, 0.7], env: 1 },
+  day:    { sky: '#b9cde0', ground: '#a8a59c', sun: '#fff2df', sunI: 2.4, hemi: 0.45, dir: [0.6, 1, 0.4], env: 0.45 },
+  golden: { sky: '#e8b98a', ground: '#8f7f66', sun: '#ffb46b', sunI: 2.6, hemi: 0.5, dir: [1, 0.35, 0.3], env: 0.6 },
+  night:  { sky: '#0b1530', ground: '#1f2a1a', sun: '#9fb6ff', sunI: 0.5, hemi: 0.35, dir: [-0.5, 1, 0.3], env: 0.25 },
+};
+const look = LOOKS[subjectLook?.time ?? 'day'];
+
+scene.background = new THREE.Color(look.sky);
+scene.fog.color.set(look.sky);
+ground.material.color.set(look.ground);
+sun.color.set(look.sun);
+sun.intensity = look.sunI;
+hemi.intensity = look.hemi;
+
+// reflections from RoomEnvironment through a PMREMGenerator
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture;
+// three.js 0.160 has no scene.environmentIntensity: envMapIntensity per material
+scene.traverse(o => {
+  if (o.material) [].concat(o.material).forEach(m => { m.envMapIntensity = look.env; });
+});
+
+// sun follows the preset direction, 1.5 m from the subject; shadow box fits it
+sun.position.copy(centre).addScaledVector(new THREE.Vector3(...look.dir).normalize(), 1.5);
+sun.target.position.copy(centre);
+scene.add(sun.target);
+const half = Math.max(size.x, size.y, size.z) / 2 + 0.15;
+sun.shadow.camera.left = -half;
+sun.shadow.camera.right = half;
+sun.shadow.camera.top = half;
+sun.shadow.camera.bottom = -half;
+sun.shadow.camera.near = 0.3;
+sun.shadow.camera.far = 3.0;
+sun.shadow.camera.updateProjectionMatrix();
+
+// ---------- context, shots and the cameras ----------
+if (context) {
+  ground.position.y = -0.1; // never shows through the backdrop
+  context(scene, subject);  // sets its own low envMapIntensity (0.3)
+}
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+// No maxPolarAngle: it moves shots that look upwards. Clamp the height instead.
+
+camera.near = dist / 200;
+camera.far = dist * 50;
+
+const clock = makeClock();
+const flight = makeFlight(camera, controls, clock);
+
+const params = new URLSearchParams(location.search);
+
+// the choice (Lesson 05): subject.js may export choices(); when it does, the
+// choice owns the mouse and the page opens on the tree's start shot
+const tree = choices ? choices(subject) : null;
+let choice = null;
+if (tree) {
+  choice = makeChoice({ camera, renderer, tree, flight });
+  window.choice = choice;
+  console.log(`choice ready: ${tree.levels.join(', ')}, ${choice.counts.items} items, ${choice.counts.taken} taken`);
+}
+if (tree && params.get('free') !== '1') controls.enabled = false; // ?free=1 gives the mouse back
+
+const shotNames = Object.keys(shots ?? {});
+console.log('shots: ' + shotNames.join(', '));
+
+// ?shot=name opens on that shot; otherwise the choice's start, then the hero shot
+const openShot = (params.get('shot') && shots[params.get('shot')]) ? shots[params.get('shot')] : (tree?.start ?? shots?.hero);
+if (openShot) {
+  camera.fov = openShot.fov;
+  camera.position.copy(shotPos(openShot));
+  controls.target.set(...openShot.target);
+}
+camera.updateProjectionMatrix();
+
+// the keys 1, 2, 3… fly through the shots in order; window.fly('name') from the console
+window.fly = name => {
+  const s = shots?.[name];
+  if (!s) { console.log('no shot named ' + name); return Promise.resolve(); }
+  return flight.to(s);
+};
+addEventListener('keydown', ev => {
+  const n = parseInt(ev.key, 10);
+  if (n >= 1 && n <= shotNames.length) window.fly(shotNames[n - 1]);
+});
+
+// ?clean=1 hides the interface for clean frames: opacity 0, never display:none,
+// so the auto tour of Lesson 06 can still press the buttons
+if (params.get('clean') === '1') document.body.classList.add('clean');
+
+// fog fades the ground into the sky inside the far plane
+scene.fog.near = Math.max(dist * 2, 2);
+scene.fog.far = camera.far * 0.95;
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+// sizes, compared with subject.md
+console.log(`subject ready: ${info.name}, ${size.x.toFixed(3)} x ${size.y.toFixed(3)} x ${size.z.toFixed(3)} m (W x H x D)`);
+for (const [name, part] of Object.entries(subject.parts)) {
+  const b = new THREE.Box3().setFromObject(part);
+  const s = b.getSize(new THREE.Vector3());
+  console.log(`part ${name}: ${s.x.toFixed(3)} x ${s.y.toFixed(3)} x ${s.z.toFixed(3)} m`);
+}
+
+// the render loop is one frame() function: with ?rec=1 there is no
+// animation loop, one frame is drawn at load and window.step(n) draws n
+// frames; otherwise renderer.setAnimationLoop runs it
+let announced = false;
+function frame() {
+  flight.update();
+  if (!flight.busy()) controls.update();
+  if (camera.position.y < 0.3) camera.position.y = 0.3; // never under the ground
+  renderer.render(scene, camera);
+  if (!announced) { announced = true; console.log('scene ready'); }
+}
+if (rec) {
+  frame(); // one frame at load
+  window.step = (n = 1) => {
+    for (let i = 0; i < n; i++) { clock.tick(1 / 24); frame(); }
+  };
+} else {
+  renderer.setAnimationLoop(frame);
+}

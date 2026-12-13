@@ -1,0 +1,17 @@
+# --- source stays, binaries and copyrighted material don't ---
+
+# nothing from docs for now: no progress, screenshots or PDFs pushed
+docs/
+
+# reference photos and the assembly sheet are IKEA's, and big binaries
+refs/
+
+# extracted copy of the paid course PDF — local use only, never push
+course.md
+
+# machine / editor junk, in case anything gets installed later
+node_modules/
+*.log
+.DS_Store
+Thumbs.db
+desktop.ini

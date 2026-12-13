@@ -1,0 +1,110 @@
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #8fbde4;
+}
+canvas { display: block; }
+
+/* the interface: hidden with opacity in clean mode, never display:none,
+   so the auto tour of Lesson 06 can still press it */
+.ui {
+  position: fixed;
+  top: 14px;
+  left: 16px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(20, 24, 28, 0.55);
+  color: #f2f2f0;
+  font: 500 13px/1.2 system-ui, sans-serif;
+  letter-spacing: 0.02em;
+  backdrop-filter: blur(6px);
+  opacity: 1;
+  transition: opacity 0.2s;
+  user-select: none;
+}
+body.clean .ui { opacity: 0; }
+body.clean { cursor: none; }
+
+/* the choice (Lesson 05): a [hidden] element must really hide */
+[hidden] { display: none !important; }
+
+#choice-title { left: 50%; transform: translateX(-50%); }
+
+#choice-card {
+  position: fixed;
+  pointer-events: none;
+  max-width: 240px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(20, 24, 28, 0.72);
+  color: #f2f2f0;
+  font: 500 13px/1.35 system-ui, sans-serif;
+  backdrop-filter: blur(6px);
+  z-index: 3;
+}
+
+#choice-back {
+  top: auto;
+  bottom: 14px;
+  border: 0;
+  cursor: pointer;
+}
+
+#choice-final {
+  position: fixed;
+  right: 18px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 250px;
+  padding: 16px;
+  border-radius: 14px;
+  background: rgba(20, 24, 28, 0.78);
+  color: #f2f2f0;
+  font: 500 13px/1.4 system-ui, sans-serif;
+  backdrop-filter: blur(8px);
+  z-index: 4;
+}
+#choice-final h2 { margin: 0 0 2px; font-size: 15px; }
+#choice-final .path { margin: 0 0 10px; opacity: 0.75; }
+#choice-final .opt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin: 4px 0;
+  padding: 6px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.08);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+#choice-final .opt[disabled] { opacity: 0.45; cursor: default; }
+#choice-final .opt.sel { border-color: #ff7a12; }
+#choice-final .sw { width: 14px; height: 14px; border-radius: 4px; flex: none; }
+#choice-final .row { display: flex; gap: 8px; margin-top: 10px; }
+#choice-final .act {
+  flex: 1;
+  padding: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.1);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+#stamp {
+  position: absolute;
+  right: 10px;
+  top: 10px;
+  transform: rotate(-12deg);
+  border: 3px solid #ff7a12;
+  border-radius: 6px;
+  padding: 2px 8px;
+  color: #ff7a12;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}

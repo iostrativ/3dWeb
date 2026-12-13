@@ -1,0 +1,57 @@
+# RÖDFLIK — an interactive 3D product page
+
+A real-scale, interactive 3D model of the IKEA RÖDFLIK desk lamp
+(gray-green, 705.827.16) in the browser, built with plain ES modules and
+[three.js 0.160.0](https://threejs.org) — no build step, no npm, no framework.
+
+Point at the lamp and the parts light up; click one and the camera flies
+to it and opens a finish picker that recolours the 3D live.
+
+## Run it
+
+Any static file server works. From this folder:
+
+```
+python -m http.server 8000
+```
+
+then open <http://localhost:8000/>.
+
+## What you can do
+
+- **Hover** a part (base, arm, shade) — it lights up orange with a card
+  showing its name, details and price. Sold-out items stay grey and say
+  *Taken*.
+- **Click** a part — the camera flies to its shot and the final card
+  opens: pick a finish, see the total update, **Confirm** to stamp it.
+- **Back** / **Esc** — go one level up.
+- **Keys 1–5** — fly between the five camera shots (hero, shade, base,
+  top, back, plus the arm shot).
+
+## URL parameters
+
+| Parameter | Effect |
+|---|---|
+| `?shot=name` | open directly on a shot (`hero`, `shade`, `base`, `top`, `back`, `arm`) |
+| `?free=1` | give the mouse back to OrbitControls (drag to orbit) |
+| `?clean=1` | hide all interface, cursor included — clean 3D only |
+| `?rec=1` | recording mode: time only advances via `window.step(n)` in the console, one step = 1/24 s, for deterministic frame-by-frame capture |
+
+## Files
+
+| File | What it is |
+|---|---|
+| `index.html` | page shell, import map for three.js |
+| `scene.js` | renderer, lights, environment, controls, render loop, URL params |
+| `subject.js` | the lamp at real scale (every measure sourced), plus the choice tree |
+| `choice.js` | generic hover / click / final-card choice engine — works against any choice tree, not just this lamp |
+| `flight.js` | smooth eased camera flights and the recordable clock |
+| `check.mjs` | headless-Chrome console check: `node check.mjs` should print `choice ready`, `scene ready`, no errors |
+| `subject.md` | the subject spec: measures, sources, material reads |
+
+## Notes
+
+- The model is built at real scale (≈ 0.30 × 0.43 × 0.28 m); prices and
+  availability are sample data, seeded so every load is identical.
+- Chrome is required for the checks (`check.mjs` looks for it at the
+  standard Windows install path; override with `CHROME_PATH`).
