@@ -181,13 +181,14 @@ export function context(scene, subject) {
   });
   const g = new THREE.Group();
 
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(10, 6), mat);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(24, 6), mat);
   floor.rotation.x = -Math.PI / 2;
   floor.position.set(0, 0, -1.8); // spans z -4.8 .. 1.2, meets the cove
   g.add(floor);
 
-  // quarter cove: floor (z 1.2, y 0) curving up to the wall (z 2.0, y 0.8)
-  const R = 0.8, W = 10, SEG = 24;
+  // quarter cove: floor (z 1.2, y 0) curving up to the wall (z 2.0, y 0.8).
+  // 24 m wide so no shot ever sees past its edge into the sky.
+  const R = 0.8, W = 24, SEG = 24;
   const pos = [], nor = [], idx = [];
   for (let i = 0; i <= SEG; i++) {
     const phi = (i / SEG) * Math.PI / 2;
@@ -195,7 +196,9 @@ export function context(scene, subject) {
     const z = 1.2 + R * Math.sin(phi);
     pos.push(-W / 2, y, z, W / 2, y, z);
     nor.push(0, Math.cos(phi), -Math.sin(phi), 0, Math.cos(phi), -Math.sin(phi));
-    if (i < SEG) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    // winding must match the normals above (front face into the set), or
+    // DoubleSide flips them and the cove renders dark from inside the set
+    if (i < SEG) { const a = i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
   }
   const cove = new THREE.BufferGeometry();
   cove.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -203,7 +206,7 @@ export function context(scene, subject) {
   cove.setIndex(idx);
   g.add(new THREE.Mesh(cove, mat));
 
-  const wall = new THREE.Mesh(new THREE.PlaneGeometry(10, 3.2), mat);
+  const wall = new THREE.Mesh(new THREE.PlaneGeometry(24, 3.2), mat);
   wall.rotation.y = Math.PI; // faces -z, into the set
   wall.position.set(0, 0.8 + 1.6, 2.0);
   g.add(wall);

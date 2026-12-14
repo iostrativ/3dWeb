@@ -137,6 +137,10 @@ if (openShot) {
 }
 camera.updateProjectionMatrix();
 
+// the scene and camera for console poking: raycast, inspect lights, debug
+window.scene = scene;
+window.camera = camera;
+
 // the keys 1, 2, 3… fly through the shots in order; window.fly('name') from the console
 window.fly = name => {
   const s = shots?.[name];
