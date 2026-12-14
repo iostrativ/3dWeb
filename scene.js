@@ -112,16 +112,18 @@ const flight = makeFlight(camera, controls, clock);
 
 const params = new URLSearchParams(location.search);
 
-// the choice (Lesson 05): subject.js may export choices(); when it does, the
-// choice owns the mouse and the page opens on the tree's start shot
-const tree = choices ? choices(subject) : null;
+// the choice (Lesson 05): subject.js may export choices(); when it does,
+// the page opens on the tree's start shot. OrbitControls stays on — a
+// click picks, a press that moves orbits (choice.js tells them apart).
+// ?free=1 turns the choice off for a plain look-around
+const free = params.get('free') === '1';
+const tree = choices && !free ? choices(subject) : null;
 let choice = null;
 if (tree) {
   choice = makeChoice({ camera, renderer, tree, flight });
   window.choice = choice;
   console.log(`choice ready: ${tree.levels.join(', ')}, ${choice.counts.items} items, ${choice.counts.taken} taken`);
 }
-if (tree && params.get('free') !== '1') controls.enabled = false; // ?free=1 gives the mouse back
 
 const shotNames = Object.keys(shots ?? {});
 console.log('shots: ' + shotNames.join(', '));

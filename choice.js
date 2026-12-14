@@ -147,11 +147,26 @@ export function makeChoice({ camera, renderer, tree, flight }) {
     }
   };
 
-  canvas.addEventListener('mousemove', ev => {
-    mx = mouse.x = ev.clientX;
-    my = mouse.y = ev.clientY;
-    ndc.set((mx / innerWidth) * 2 - 1, -(my / innerHeight) * 2 + 1);
+  // drag and click live together: scene.js leaves OrbitControls on, so a
+  // press that moves more than a few pixels is an orbit and never a pick;
+  // hover freezes while the button is held and refreshes once on release
+  let downX = 0, downY = 0, dragging = false;
+  const track = (x, y) => {
+    mx = mouse.x = x;
+    my = mouse.y = y;
+    ndc.set((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1);
+  };
+  canvas.addEventListener('mousedown', ev => { downX = ev.clientX; downY = ev.clientY; dragging = true; });
+  addEventListener('mouseup', ev => {
+    dragging = false;
+    if (ev.target !== canvas) return; // the release happened on the interface
+    track(ev.clientX, ev.clientY);
     updateHover();
+  });
+
+  canvas.addEventListener('mousemove', ev => {
+    track(ev.clientX, ev.clientY);
+    if (!dragging) updateHover();
   });
 
   // ---- a click flies (flight.js) to the item's shot, or frames the item
@@ -225,7 +240,8 @@ export function makeChoice({ camera, renderer, tree, flight }) {
     tree.onLevel?.(level);
   };
 
-  canvas.addEventListener('click', () => {
+  canvas.addEventListener('click', ev => {
+    if (Math.hypot(ev.clientX - downX, ev.clientY - downY) > 6) return; // that press was an orbit
     if (!hovered || hovered.taken || !fin.hidden) return;
     flyTo(hovered);
     if (hovered.options) openFinal(hovered);
