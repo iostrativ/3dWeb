@@ -44,6 +44,8 @@ const mimeOf = f => (f.endsWith('.png') ? 'image/png' : f.endsWith('.webp') ? 'i
 
 const [cmd, ...args] = process.argv.slice(2);
 
+try {
+
 if (cmd === 'models') {
   const json = await call('models?pageSize=200');
   for (const m of json.models ?? []) {
@@ -51,16 +53,23 @@ if (cmd === 'models') {
     if (/generateContent|predict/.test(caps)) console.log(`${m.name.replace('models/', '')}  —  ${m.displayName ?? ''}`);
   }
 } else if (cmd === 'image') {
-  const [out, prompt, ...inputs] = args;
-  if (!out || !prompt) { console.error('usage: node gemini.mjs image out.png "prompt" [in1.png in2.png ...]'); process.exit(1); }
+  const rest = args.filter(a => !a.startsWith('--'));
+  const flag = (name, def) => (args.find(a => a.startsWith(`--${name}=`)) ?? '').split('=').slice(1).join('=') || def;
+  const model = flag('model', IMAGE_MODEL);
+  const ar = flag('ar', null);
+  const [out, prompt, ...inputs] = rest;
+  if (!out || !prompt) { console.error('usage: node gemini.mjs image out.png "prompt" [in1.png in2.png ...] [--model=name] [--ar=16:9]'); process.exit(1); }
   const parts = [{ text: prompt }];
   for (const f of inputs) {
     const data = (await readFile(f)).toString('base64');
     parts.push({ inline_data: { mime_type: mimeOf(f), data } });
   }
-  const json = await call(`models/${IMAGE_MODEL}:generateContent`, {
+  const generationConfig = { responseModalities: ['TEXT', 'IMAGE'] };
+  if (ar) generationConfig.imageConfig = { aspectRatio: ar };
+  console.log(`model ${model} → ${out}`);
+  const json = await call(`models/${model}:generateContent`, {
     contents: [{ parts }],
-    generationConfig: { responseModalities: ['TEXT', 'IMAGE'] },
+    generationConfig,
   });
   let saved = 0;
   for (const part of json.candidates?.[0]?.content?.parts ?? []) {
@@ -96,6 +105,17 @@ if (cmd === 'models') {
     }
     if (i % 6 === 0) console.log('still rendering…');
   }
+} else if (cmd === 'text') {
+  const [prompt] = args;
+  if (!prompt) { console.error('usage: node gemini.mjs text "prompt"'); process.exit(1); }
+  const json = await call(`models/${process.env.GEMINI_TEXT_MODEL ?? 'gemini-flash-latest'}:generateContent`, {
+    contents: [{ parts: [{ text: prompt }] }],
+  });
+  console.log((json.candidates?.[0]?.content?.parts ?? []).map(p => p.text ?? '').join(''));
 } else {
-  console.log('usage:\n  node gemini.mjs models\n  node gemini.mjs image out.png "prompt" [in1.png in2.png ...]\n  node gemini.mjs video out.mp4 "prompt" [start.png]');
+  console.log('usage:\n  node gemini.mjs models\n  node gemini.mjs image out.png "prompt" [in1.png in2.png ...] [--model=name] [--ar=16:9]\n  node gemini.mjs text "prompt"\n  node gemini.mjs video out.mp4 "prompt" [start.png]');
+}
+} catch (err) {
+  console.error('gemini: ' + (err.message ?? err));
+  process.exitCode = 1;
 }
