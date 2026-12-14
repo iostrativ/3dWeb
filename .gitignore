@@ -15,3 +15,6 @@ node_modules/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# recorded output: a build artifact, regenerate with node record.mjs
+*.mp4

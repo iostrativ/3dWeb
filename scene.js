@@ -4,6 +4,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { info, buildSubject, look as subjectLook, context, shots, choices } from './subject.js';
 import { makeClock, makeFlight, shotPos, rec } from './flight.js';
 import { makeChoice } from './choice.js';
+import { makeTour } from './tour.js';
 
 // Real metres everywhere: 1 unit = 1 metre.
 
@@ -149,6 +150,14 @@ addEventListener('keydown', ev => {
 // so the auto tour of Lesson 06 can still press the buttons
 if (params.get('clean') === '1') document.body.classList.add('clean');
 
+// ?auto=1: the Lesson 06 auto tour plays the whole choice by itself
+let tour = null;
+if (tree && params.get('auto') === '1') {
+  tour = makeTour({ clock, choice, tree, flight });
+  window.tour = tour;
+  tour.start();
+}
+
 // fog fades the ground into the sky inside the far plane
 scene.fog.near = Math.max(dist * 2, 2);
 scene.fog.far = camera.far * 0.95;
@@ -172,6 +181,7 @@ for (const [name, part] of Object.entries(subject.parts)) {
 // frames; otherwise renderer.setAnimationLoop runs it
 let announced = false;
 function frame() {
+  if (tour) tour.update(); // the drawn cursor glides on the same clock
   flight.update();
   if (!flight.busy()) controls.update();
   if (camera.position.y < 0.3) camera.position.y = 0.3; // never under the ground

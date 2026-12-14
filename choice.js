@@ -106,7 +106,7 @@ export function makeChoice({ camera, renderer, tree, flight }) {
   // nearest the mouse on screen, within 14 px ----
   const pickMeshes = () => [...owner.values()].filter(o => o.level === level).map(o => o.mesh);
 
-  const nearestInstanceItem = () => {
+  const nearestInstanceItem = (x, y) => {
     let best = null, bd = 14;
     const v = new THREE.Vector3();
     for (const o of owner.values()) {
@@ -116,7 +116,7 @@ export function makeChoice({ camera, renderer, tree, flight }) {
         v.setFromMatrixPosition(M);
         o.mesh.localToWorld(v);
         v.project(camera);
-        const d = Math.hypot((v.x * 0.5 + 0.5) * innerWidth - mx, (-v.y * 0.5 + 0.5) * innerHeight - my);
+        const d = Math.hypot((v.x * 0.5 + 0.5) * innerWidth - x, (-v.y * 0.5 + 0.5) * innerHeight - y);
         if (d < bd) { bd = d; best = o.item; }
       }
     }
@@ -127,7 +127,7 @@ export function makeChoice({ camera, renderer, tree, flight }) {
     ray.setFromCamera(ndc, camera);
     const hits = ray.intersectObjects(pickMeshes(), false);
     let next = hits.length ? owner.get(hits[0].object)?.item ?? null : null;
-    if (!next) next = nearestInstanceItem();
+    if (!next) next = nearestInstanceItem(mx, my);
 
     const lit = i => i && !i.taken && !i.chosenOption; // a chosen finish shows its own colour
     if (next !== hovered) {
@@ -274,5 +274,80 @@ export function makeChoice({ camera, renderer, tree, flight }) {
   };
   count(tree.items);
 
-  return { counts: { items: nItems, taken: nTaken }, aim };
+  // ---- what the auto tour of Lesson 06 reads, all through the same
+  // picking the mouse uses, so a point it clicks is a point that lights
+  // that very item ----
+  const project = v => {
+    const p = v.clone().project(camera);
+    return { x: (p.x * 0.5 + 0.5) * innerWidth, y: (-p.y * 0.5 + 0.5) * innerHeight };
+  };
+
+  // the item under the screen point (x, y), no side effects
+  const pickAt = (x, y) => {
+    const v = new THREE.Vector2((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1);
+    ray.setFromCamera(v, camera);
+    const hits = ray.intersectObjects(pickMeshes(), false);
+    let item = hits.length ? owner.get(hits[0].object)?.item ?? null : null;
+    if (!item) item = nearestInstanceItem(x, y);
+    return item;
+  };
+
+  const volOf = m => {
+    const s = new THREE.Box3().setFromObject(m).getSize(new THREE.Vector3());
+    return s.x * s.y * s.z;
+  };
+
+  // the screen point of an item this picking really selects: for instances
+  // the instance centre nearest the item's middle; for a part a point of
+  // its biggest mesh nearest the middle that pickAt confirms — the middle
+  // of a tube frame or of a wall with a door is empty or belongs to another
+  // item. Null when nothing of the item is pickable (off-screen, covered).
+  const pickPoint = item => {
+    const os = [...owner.values()].filter(o => o.item === item);
+    if (!os.length) return null;
+    const inst = os.find(o => o.target.ids);
+    if (inst) {
+      const world = (o, id) => {
+        o.mesh.getMatrixAt(id, M);
+        const v = new THREE.Vector3().setFromMatrixPosition(M);
+        return o.mesh.localToWorld(v);
+      };
+      const middle = new THREE.Vector3();
+      let n = 0;
+      for (const o of os) if (o.target.ids) for (const id of o.target.ids) { middle.add(world(o, id)); n++; }
+      if (n) middle.divideScalar(n);
+      let best = null, bd = Infinity;
+      for (const o of os) if (o.target.ids) for (const id of o.target.ids) {
+        const d = world(o, id).distanceTo(middle);
+        if (d < bd) { bd = d; best = world(o, id); }
+      }
+      if (best) {
+        const p = project(best);
+        if (pickAt(p.x, p.y) === item) return p;
+      }
+    }
+    const GRID = [[0, 0], [12, 0], [-12, 0], [0, 12], [0, -12], [24, 0], [-24, 0], [0, 24], [0, -24],
+      [36, 12], [-36, -12], [12, 24], [-12, -24], [48, 0], [-48, 0], [0, 48], [0, -48]];
+    const byVol = os.filter(o => !o.target.ids).sort((a, b) => volOf(b.mesh) - volOf(a.mesh));
+    for (const o of byVol) {
+      const c = project(new THREE.Box3().setFromObject(o.mesh).getCenter(new THREE.Vector3()));
+      for (const [dx, dy] of GRID) {
+        const p = { x: c.x + dx, y: c.y + dy };
+        if (pickAt(p.x, p.y) === item) return p;
+      }
+    }
+    return null;
+  };
+
+  const itemsAtLevel = () => entries.filter(e => e.level === level).map(e => e.item);
+  const optionButtons = () => [...fin.querySelectorAll('.opt')].filter(b => !b.disabled);
+  const confirmButton = () => fin.querySelector('[data-a=confirm]');
+
+  return {
+    counts: { items: nItems, taken: nTaken },
+    aim, pickAt, pickPoint, itemsAtLevel, optionButtons, confirmButton,
+    level: () => level,
+    isFinalOpen: () => !fin.hidden,
+    cardText: () => (card.hidden ? '' : card.innerText),
+  };
 }

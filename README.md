@@ -27,6 +27,8 @@ then open <http://localhost:8000/>.
 - **Back** / **Esc** — go one level up.
 - **Keys 1–5** — fly between the five camera shots (hero, shade, base,
   top, back, plus the arm shot).
+- **`?auto=1`** — the auto tour: a drawn cursor plays the whole choice
+  by itself (taken item → free item → finish → Confirm).
 
 ## URL parameters
 
@@ -34,8 +36,9 @@ then open <http://localhost:8000/>.
 |---|---|
 | `?shot=name` | open directly on a shot (`hero`, `shade`, `base`, `top`, `back`, `arm`) |
 | `?free=1` | give the mouse back to OrbitControls (drag to orbit) |
-| `?clean=1` | hide all interface, cursor included — clean 3D only |
+| `?clean=1` | hide all interface — clean 3D only (the auto-tour cursor stays) |
 | `?rec=1` | recording mode: time only advances via `window.step(n)` in the console, one step = 1/24 s, for deterministic frame-by-frame capture |
+| `?auto=1` | play the whole choice by itself with a drawn cursor; pair with `?rec=1` for recording |
 
 ## Files
 
@@ -46,6 +49,8 @@ then open <http://localhost:8000/>.
 | `subject.js` | the lamp at real scale (every measure sourced), plus the choice tree |
 | `choice.js` | generic hover / click / final-card choice engine — works against any choice tree, not just this lamp |
 | `flight.js` | smooth eased camera flights and the recordable clock |
+| `tour.js` | the auto tour: a drawn cursor plays the choice with real pointer events |
+| `record.mjs` | records `?auto=1&rec=1` frame by frame into an mp4 through ffmpeg — `node record.mjs tour.mp4` (Node ≥22, ffmpeg on PATH) |
 | `check.mjs` | headless-Chrome console check: `node check.mjs` should print `choice ready`, `scene ready`, no errors |
 | `subject.md` | the subject spec: measures, sources, material reads |
 
