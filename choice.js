@@ -104,6 +104,7 @@ export function makeChoice({ camera, renderer, tree, flight }) {
   let level = 0;
   let hovered = null;
   let chosen = null;
+  let finalItem = null; // the part the final card is open on, null when closed
   let mouse = { x: 0, y: 0 };
 
   const setTitle = () => { title.textContent = `Choose your ${tree.levels[level]}`; };
@@ -196,11 +197,13 @@ export function makeChoice({ camera, renderer, tree, flight }) {
 
   const closeFinal = () => {
     fin.hidden = true;
+    finalItem = null;
     if (level === 0) back.hidden = true;
   };
 
   const openFinal = item => {
     chosen = null;
+    finalItem = item;
     fin.hidden = false;
     back.hidden = false;
     fin.innerHTML = `
@@ -252,7 +255,13 @@ export function makeChoice({ camera, renderer, tree, flight }) {
 
   canvas.addEventListener('click', ev => {
     if (Math.hypot(ev.clientX - downX, ev.clientY - downY) > 6) return; // that press was an orbit
-    if (!hovered || hovered.taken || !fin.hidden) return;
+    if (!hovered || hovered.taken) return;
+    // while the final card is open the mouse still picks: clicking another
+    // part flies to it and switches the card to its finishes — the camera
+    // glides to whichever part is selected, at any time. Clicking the part
+    // the card is open on is ignored: the picks there are its options, and
+    // a stray click must not wipe a chosen finish
+    if (!fin.hidden && hovered === finalItem) return;
     flyTo(hovered);
     if (hovered.options) openFinal(hovered);
     else if (hovered.children) descend(hovered);

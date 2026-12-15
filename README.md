@@ -35,6 +35,9 @@ under it.
   orbits and never picks; a click still picks.
 - **Click** a part — the camera flies to it and the finish card
   opens: pick a finish, see the total update, **Confirm** to stamp it.
+  While the card is open the mouse still picks: clicking a *different*
+  part glides to it and switches the card; clicking the part the card
+  is open on is ignored (so a stray click never wipes a chosen finish).
 - **Back** / **Esc** — go one level up.
 - **Keys 1–5** — fly between the five camera shots (hero, shade, base,
   top, back, plus the arm shot).
