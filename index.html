@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>3D</title>
+  <title>RÖDFLIK desk lamp</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css">
   <script type="importmap">
@@ -14,6 +14,16 @@
 </head>
 <body>
   <div class="ui" id="title">RÖDFLIK desk lamp · 705.827.16</div>
+  <!-- the front door (entry.js): the title card over the glide-in, and
+       the hint that leaves on the first touch. Never takes the mouse. -->
+  <div id="entry" aria-hidden="true">
+    <div class="entry-card">
+      <h1>RÖDFLIK</h1>
+      <p>Desk lamp · gray-green powder-coated steel</p>
+      <p class="entry-meta">705.827.16 · from €52</p>
+    </div>
+    <div class="entry-hint">Drag to explore · scroll to zoom</div>
+  </div>
   <script type="module" src="scene.js"></script>
 </body>
 </html>

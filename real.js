@@ -61,6 +61,7 @@ export function makeReal({ scene, camera, renderer, subject, controls, clock, ch
   const rt = new THREE.WebGLRenderTarget(MASK_W, MASK_H);
   let buf = new Uint8Array(MASK_W * MASK_H * 4);
   const tmp = new Uint8Array(MASK_W * MASK_H * 4);
+  const soft = new Uint8Array(MASK_W * MASK_H * 4); // the feathered alpha
   const ctx = tint.getContext('2d');
   let img = ctx.createImageData(tint.width, tint.height);
   let box = { x: 0, y: 0, w: innerWidth, h: innerHeight };
@@ -163,12 +164,45 @@ export function makeReal({ scene, camera, renderer, subject, controls, clock, ch
         buf[(y * MASK_W + x) * 4] = m;
       }
     }
+    // feather the eroded edge into `soft`: a separable 3-tap box blur over
+    // the band only, ~2 px of ramp. The photo is a generated re-render and
+    // its silhouette sits a few px off the 3D one anywhere (measured: the
+    // dome is up to 6 px in, with no rigid offset to correct), so a hard
+    // tint edge reads as a cut while a soft ramp reads as a highlight.
+    // Colour stays hard — it is read from `buf` — so an orange edge never
+    // fringes grey; only the alpha softens.
+    const fx0 = Math.max(0, ex0 - 3), fx1 = Math.min(MASK_W - 1, ex1 + 3);
+    const fy0 = Math.max(0, ey0 - 3), fy1 = Math.min(MASK_H - 1, ey1 + 3);
+    for (let y = fy0; y <= fy1; y++) {
+      const row = y * MASK_W;
+      for (let x = fx0; x <= fx1; x++) {
+        const i = (row + x) * 4;
+        const l = buf[x > fx0 ? i - 4 : i];
+        const r = buf[x < fx1 ? i + 4 : i];
+        tmp[i] = (l + buf[i] + r) / 3;
+      }
+    }
+    for (let x = fx0; x <= fx1; x++) {
+      for (let y = fy0; y <= fy1; y++) {
+        const i = (y * MASK_W + x) * 4;
+        const u = tmp[y > fy0 ? i - MASK_W * 4 : i];
+        const dn = tmp[y < fy1 ? i + MASK_W * 4 : i];
+        soft[i] = (u + tmp[i] + dn) / 3;
+      }
+    }
     // the cover crop: window pixel -> photo pixel -> mask pixel, over the
-    // box only. WebGL reads bottom-up, ImageData is top-down
-    const cx0 = Math.max(0, Math.floor((ex0 / MASK_W) * tw) - 3);
-    const cx1 = Math.min(tw - 1, Math.ceil((ex1 / MASK_W) * tw) + 3);
-    const cy0 = Math.max(0, Math.floor(((MASK_H - 1 - ey1) / MASK_H) * th) - 3);
-    const cy1 = Math.min(th - 1, Math.ceil(((MASK_H - 1 - ey0) / MASK_H) * th) + 3);
+    // box only. WebGL reads bottom-up, ImageData is top-down. The band edges
+    // are the inverse of the loop below — photo fraction through the cover
+    // box into canvas pixels — not (ex/MASK_W)*tw: in any window whose
+    // aspect is not the photo's the box is wider/taller than the canvas and
+    // offset, and a band computed without it clipped the tint along a
+    // straight vertical (or horizontal) line through the middle of the part.
+    const px = f => (box.x + f * box.w) * tw / innerWidth;
+    const py = f => (box.y + f * box.h) * th / innerHeight;
+    const cx0 = Math.max(0, Math.floor(px(ex0 / MASK_W)) - 3);
+    const cx1 = Math.min(tw - 1, Math.ceil(px((ex1 + 1) / MASK_W)) + 3);
+    const cy0 = Math.max(0, Math.floor(py((MASK_H - 1 - ey1) / MASK_H)) - 3);
+    const cy1 = Math.min(th - 1, Math.ceil(py((MASK_H - ey0) / MASK_H)) + 3);
     for (let cy = cy0; cy <= cy1; cy++) {
       const vy = (cy + 0.5) * innerHeight / th;
       const fy = (vy - box.y) / box.h;
@@ -182,7 +216,7 @@ export function makeReal({ scene, camera, renderer, subject, controls, clock, ch
         const v = buf[src];
         if (v < 24) { d[i + 3] = 0; continue; }
         const c = v < 192 ? GREY : ORANGE;
-        d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = v;
+        d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = soft[src];
       }
     }
     prevBox = [cx0, cy0, cx1 + 1, cy1 + 1];

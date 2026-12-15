@@ -22,6 +22,12 @@ under it.
 
 ## What you can do
 
+- **On load** — the camera glides in from a pulled-back pose to the hero
+  shot over ~3 s while the title card fades in and away; the "drag to
+  explore" hint arrives after and leaves on the first touch. The entry
+  owns the camera only while it glides (clicks and keys are ignored
+  until it lands) and is skipped in every mode that owns the camera
+  itself (`?shot=`, `?real=1`, `?rec=1`, `?auto=1`, `?clean=1`).
 - **Hover** a part (base, arm, shade) — it lights up orange with a card
   showing its name, details and price. Sold-out items stay grey and say
   *Taken*.
@@ -55,6 +61,7 @@ under it.
 | `subject.js` | the lamp at real scale (every measure sourced), plus the choice tree |
 | `choice.js` | generic hover / click / final-card choice engine — works against any choice tree, not just this lamp |
 | `flight.js` | smooth eased camera flights and the recordable clock |
+| `entry.js` | the front door: the cinematic glide-in on a plain load — card, landing, hint; pure 3D choreography |
 | `tour.js` | the auto tour: a drawn cursor plays the choice with real pointer events |
 | `record.mjs` | records `?auto=1&rec=1` frame by frame into an mp4 through ffmpeg — `node record.mjs tour.mp4`, or `node record.mjs tour-real.mp4 "&real=1"` for the real version (Node ≥22, ffmpeg on PATH) |
 | `real.js` | the real page (Lesson 09): clips play the flights, the choice painted on the photo from a 3D mask |

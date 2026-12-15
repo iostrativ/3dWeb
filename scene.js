@@ -6,6 +6,7 @@ import { makeClock, makeFlight, shotPos, rec } from './flight.js';
 import { makeChoice } from './choice.js';
 import { makeTour } from './tour.js';
 import { makeReal } from './real.js';
+import { makeEntry } from './entry.js';
 
 // Real metres everywhere: 1 unit = 1 metre.
 
@@ -157,6 +158,15 @@ if (openShot) {
 }
 camera.updateProjectionMatrix();
 
+// the front door (entry.js): the cinematic glide-in on a plain load. It
+// plays only when nothing else owns the camera — not in ?real=1 (the
+// photos fly), not in ?rec=1 (the recorder steps frames), not in ?auto=1
+// (the tour flies), not in ?clean=1 (the interface-free capture mode),
+// not on a ?shot= deep link.
+const entry = openShot && !real && !rec && params.get('auto') !== '1' && params.get('clean') !== '1' && !params.get('shot')
+  ? makeEntry({ camera, controls, flight, shot: openShot })
+  : null;
+
 // the scene and camera for console poking: raycast, inspect lights, debug
 window.scene = scene;
 window.camera = camera;
@@ -226,6 +236,7 @@ const start = () => {
       for (let i = 0; i < n; i++) { clock.tick(1 / 24); frame(); }
     };
   } else {
+    if (entry) entry.play(); // the glide-in owns the camera from the first frame
     renderer.setAnimationLoop(frame);
   }
 };
