@@ -223,12 +223,12 @@ export function context(scene, subject) {
 // the side, shade to the left, camera a little above the base. The keys 1,
 // 2, 3… fly through the shots in this order.
 export const shots = {
-  hero:  { pos: [-0.25, 0.30, 0.90], target: [0, 0.20, 0], fov: 32 },
+  hero:  { pos: [-0.25, 0.30, 0.90], target: [0, 0.20, 0], fov: 32 }, // the main shot: the same angle as refs/roedflik_main.jpg — the lamp from the side, shade to the left, camera a little above the base. The tube measures aligned with the opening photo to ±1 px; the silhouette centroid lies (the photo's base and shade carry different mass), so trust the tube
   shade: { pos: [-0.35, 0.45, 0.25], target: [-0.03, 0.34, -0.06], fov: 30 }, // close on the shade and the brass joint
   base:  { pos: [0.30, 0.30, 0.42], target: [0.07, 0.03, -0.04], fov: 35 },  // the base from the front
   top:   { pos: [0, 0.85, 0], target: [0, 0, 0], fov: 40 },                  // from straight above
   back:  { pos: [0.45, 0.35, -0.55], target: [0, 0.18, 0], fov: 35 },        // three-quarter from behind, the cord side
-  arm:   { pos: [0.35, 0.30, -0.42], target: [0, 0.24, 0], fov: 35 },        // the arm and the curve from behind
+  arm:   { pos: [-0.1765, 0.3271, 0.5009], target: [-0.0565, 0.3071, 0.0009], fov: 30 }, // close on the shade and arm: a straight push-in from the hero side, so the Lesson 08 clip is one straight move, never an orbit. Nudged to land the 3D arm mask on the clip's end photo (Lesson 09)
 };
 
 // ---------- Lesson 05: the choice ----------

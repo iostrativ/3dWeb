@@ -16,7 +16,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const OUT = process.argv[2] ?? 'tour.mp4';
-const PAGE = 'http://localhost:8000/?auto=1&rec=1';
+const EXTRA = process.argv[3] ?? ''; // extra query, e.g. '&real=1' for the real version
+const PAGE = `http://localhost:8000/?auto=1&rec=1${EXTRA}`;
 const W = 1920, H = 1080, FPS = 24;
 const MAX = FPS * 300; // five minutes of guard
 const CHROME = process.env.CHROME_PATH

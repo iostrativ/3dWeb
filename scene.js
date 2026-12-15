@@ -5,6 +5,7 @@ import { info, buildSubject, look as subjectLook, context, shots, choices } from
 import { makeClock, makeFlight, shotPos, rec } from './flight.js';
 import { makeChoice } from './choice.js';
 import { makeTour } from './tour.js';
+import { makeReal } from './real.js';
 
 // Real metres everywhere: 1 unit = 1 metre.
 
@@ -108,9 +109,20 @@ camera.near = dist / 200;
 camera.far = dist * 50;
 
 const clock = makeClock();
-const flight = makeFlight(camera, controls, clock);
 
 const params = new URLSearchParams(location.search);
+
+// Lesson 09, the real version: ?real=1 plays a clip for every flight. The
+// flight object choice.js and tour.js use becomes a proxy that real.js
+// answers with the clip player, so neither of them changes.
+const real = params.get('real') === '1';
+let realCtl = null;
+const flight = real ? {
+  to: (shot, seconds) => (realCtl ? realCtl.playShot(shot) : Promise.resolve()),
+  landed: () => (realCtl ? realCtl.landed() : Promise.resolve()),
+  busy: () => !!realCtl?.busy(),
+  update: () => realCtl?.update(),
+} : makeFlight(camera, controls, clock);
 
 // the choice (Lesson 05): subject.js may export choices(); when it does,
 // the page opens on the tree's start shot. OrbitControls stays on — a
@@ -123,6 +135,14 @@ if (tree) {
   choice = makeChoice({ camera, renderer, tree, flight });
   window.choice = choice;
   console.log(`choice ready: ${tree.levels.join(', ')}, ${choice.counts.items} items, ${choice.counts.taken} taken`);
+}
+if (real && tree) {
+  // the photo is the view: no orbiting under it, the 3D only picks
+  document.body.classList.add('real');
+  controls.enabled = false;
+  realCtl = makeReal({ scene, camera, renderer, subject, controls, clock, choice });
+  window.real = realCtl;
+  realCtl.ready.then(() => { realReady = true; document.body.classList.add('ready'); });
 }
 
 const shotNames = Object.keys(shots ?? {});
@@ -140,6 +160,11 @@ camera.updateProjectionMatrix();
 // the scene and camera for console poking: raycast, inspect lights, debug
 window.scene = scene;
 window.camera = camera;
+
+// the real page covers the canvas with photos and clips: drawing the 3D
+// underneath every frame only steals time from the video, so once the
+// opening still is up the main render stops (the mask pass draws on demand)
+let realReady = false;
 
 // the keys 1, 2, 3… fly through the shots in order; window.fly('name') from the console
 window.fly = name => {
@@ -191,14 +216,19 @@ function frame() {
   flight.update();
   if (!flight.busy()) controls.update();
   if (camera.position.y < 0.3) camera.position.y = 0.3; // never under the ground
-  renderer.render(scene, camera);
+  if (!realReady) renderer.render(scene, camera);
   if (!announced) { announced = true; console.log('scene ready'); }
 }
-if (rec) {
-  frame(); // one frame at load
-  window.step = (n = 1) => {
-    for (let i = 0; i < n; i++) { clock.tick(1 / 24); frame(); }
-  };
-} else {
-  renderer.setAnimationLoop(frame);
-}
+const start = () => {
+  if (rec) {
+    frame(); // one frame at load
+    window.step = (n = 1) => {
+      for (let i = 0; i < n; i++) { clock.tick(1 / 24); frame(); }
+    };
+  } else {
+    renderer.setAnimationLoop(frame);
+  }
+};
+// in real mode the loop waits until the opening still has decoded, so the
+// first frame is the photo, never the 3D
+if (realCtl) realCtl.ready.then(start); else start();

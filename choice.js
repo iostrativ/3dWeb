@@ -12,6 +12,14 @@ import * as THREE from 'three';
 const ORANGE = '#ff7a12';
 const GREY = '#8f8e8a';
 
+// real page (Lesson 09): the photo can be a 16:9 box inside the window,
+// cover-cropped. real.js installs these two mappers so picking follows the
+// photo; without them the view is the window and the maths stays as it was
+const toNdc = (x, y) => (window.pickNdc ? window.pickNdc(x, y)
+  : { x: (x / innerWidth) * 2 - 1, y: -(y / innerHeight) * 2 + 1 });
+const toPx = p => (window.unpickPx ? window.unpickPx(p)
+  : { x: (p.x * 0.5 + 0.5) * innerWidth, y: (-p.y * 0.5 + 0.5) * innerHeight });
+
 const collect = (obj, out) => { obj.traverse(o => { if (o.isMesh) out.push(o); }); return out; };
 const isDescendant = (a, b) => { let p = a; while (p) { if (p === b) return true; p = p.parent; } return false; };
 
@@ -116,7 +124,8 @@ export function makeChoice({ camera, renderer, tree, flight }) {
         v.setFromMatrixPosition(M);
         o.mesh.localToWorld(v);
         v.project(camera);
-        const d = Math.hypot((v.x * 0.5 + 0.5) * innerWidth - x, (-v.y * 0.5 + 0.5) * innerHeight - y);
+        const s = toPx(v);
+        const d = Math.hypot(s.x - x, s.y - y);
         if (d < bd) { bd = d; best = o.item; }
       }
     }
@@ -154,7 +163,8 @@ export function makeChoice({ camera, renderer, tree, flight }) {
   const track = (x, y) => {
     mx = mouse.x = x;
     my = mouse.y = y;
-    ndc.set((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1);
+    const n = toNdc(x, y);
+    ndc.set(n.x, n.y);
   };
   canvas.addEventListener('mousedown', ev => { downX = ev.clientX; downY = ev.clientY; dragging = true; });
   addEventListener('mouseup', ev => {
@@ -273,7 +283,8 @@ export function makeChoice({ camera, renderer, tree, flight }) {
       if (v > bv) { bv = v; best = o.mesh; }
     }
     const c = new THREE.Box3().setFromObject(best).getCenter(new THREE.Vector3()).project(camera);
-    return { x: (c.x * 0.5 + .5) * innerWidth, y: (-c.y * 0.5 + .5) * innerHeight };
+    const s = toPx(c);
+    return { x: s.x, y: s.y };
   };
 
   // ---- counts for the console line: every item of every level, options
@@ -295,12 +306,13 @@ export function makeChoice({ camera, renderer, tree, flight }) {
   // that very item ----
   const project = v => {
     const p = v.clone().project(camera);
-    return { x: (p.x * 0.5 + 0.5) * innerWidth, y: (-p.y * 0.5 + 0.5) * innerHeight };
+    return toPx(p);
   };
 
   // the item under the screen point (x, y), no side effects
   const pickAt = (x, y) => {
-    const v = new THREE.Vector2((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1);
+    const n = toNdc(x, y);
+    const v = new THREE.Vector2(n.x, n.y);
     ray.setFromCamera(v, camera);
     const hits = ray.intersectObjects(pickMeshes(), false);
     let item = hits.length ? owner.get(hits[0].object)?.item ?? null : null;
@@ -362,6 +374,8 @@ export function makeChoice({ camera, renderer, tree, flight }) {
   return {
     counts: { items: nItems, taken: nTaken },
     aim, pickAt, pickPoint, itemsAtLevel, optionButtons, confirmButton,
+    hovered: () => hovered, // the item under the mouse, for the real page's mask
+    meshesOf,              // the meshes an item owns, for the same mask
     level: () => level,
     isFinalOpen: () => !fin.hidden,
     cardText: () => (card.hidden ? '' : card.innerText),

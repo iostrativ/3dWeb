@@ -121,3 +121,26 @@ body.clean { cursor: none; }
   font-weight: 700;
   letter-spacing: 0.08em;
 }
+
+/* the real version (Lesson 09): photos and clips over the invisible 3D.
+   The layer never takes the mouse — the canvas underneath still picks. */
+#real-layer { position: fixed; inset: 0; z-index: 1; pointer-events: none; }
+#real-layer img, #real-layer video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+#real-tint {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  mix-blend-mode: multiply;
+}
+/* while a clip plays every .ui fades out: titles and buttons only when the
+   camera is still */
+body.real.playing .ui { opacity: 0; transition: none; }
+/* the 3D stays hidden until the opening still has decoded */
+body.real:not(.ready) canvas { visibility: hidden; }

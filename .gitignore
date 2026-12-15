@@ -19,5 +19,10 @@ desktop.ini
 # recorded output: a build artifact, regenerate with node record.mjs
 *.mp4
 
+# generated media for the real page: clips from Gemini, stills extracted
+# from the clips — local-only, like the photos in docs/
+clips/
+stills/
+
 # the Gemini API key — never push
 gemini.key
