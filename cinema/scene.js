@@ -110,6 +110,12 @@ if (context) {
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.dampingFactor = 0.06;
+// free move-and-drag, deliberately calm (user feedback: "still fast"):
+// rotation, pan and zoom all slowed to a walk. The look pad's own head-turn
+// rate in look.js is a separate dial and stays as it is ("that speed is okay")
+controls.rotateSpeed = 0.4;
+controls.panSpeed = 0.6;
+controls.zoomSpeed = 0.6;
 // No maxPolarAngle: it moves shots that look upwards. Clamp the height instead.
 
 camera.near = dist / 200;
@@ -218,6 +224,21 @@ scene.fog.far = camera.far * 0.95;
 // there the photos own the camera. home = the room's focal point (the
 // screen shot's target), so Re-centre faces the screen.
 if (!real) window.lookCtl = makeLook({ camera, controls, clock, flight, home: shots?.screen?.target, openShot, stageShot: shots?.fromScreen });
+
+// the confirm button (user feedback): while a selected seat awaits
+// confirmation, the look pane shows "Confirm …" above Re-centre; pressing
+// it confirms the seat — the orange tint stays, that seat is yours. The
+// pane stays subject-free: choice.js owns the selection, scene.js bridges
+if (choice && window.lookCtl) {
+  const look = window.lookCtl;
+  const syncConfirm = () => {
+    const sel = choice.selected();
+    if (sel && !choice.selectionConfirmed()) look.showConfirm(`Confirm ${sel.name}`);
+    else look.hideConfirm();
+  };
+  look.setConfirmHandler(() => choice.confirmSelection());
+  addEventListener('choice:change', syncConfirm);
+}
 
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;

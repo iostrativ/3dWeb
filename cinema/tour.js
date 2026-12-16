@@ -1,11 +1,16 @@
-// tour.js — Lesson 06, the auto tour. The choice played by itself: a drawn
-// cursor (a white dot) moves with real pointer events over the 3D and the
-// interface. It reads only the choice (its tree, through the picking
-// choice.js exposes), so it works for any subject.
+// tour.js — Lesson 06, the auto tour — cinema edition. The engine tour walks
+// a multi-level product tree down to a final card; this page's choice is ONE
+// level of 80 seats with no card, so the tour tells the cinema's own story
+// instead: the opening shot breathes, the drawn cursor finds a seat through
+// the choice's own picking, clicks it and sits (the camera glides to the
+// seated eye pose), turns its head with the look pad, then presses the
+// pane's Opening button and flies home.
 //
-// Every move glides with smoothstep on the clock of flight.js, and every
-// wait is a clock wait — with ?rec=1 the whole tour is deterministic and
-// records frame by frame at 24 fps (record.mjs).
+// It reads only the choice (its tree, through the picking choice.js exposes),
+// so it works for any single-level subject. Every move glides with smoothstep
+// on the clock of flight.js, and every wait is a clock wait — with ?rec=1 the
+// whole tour is deterministic and records frame by frame at 24 fps
+// (record.mjs).
 
 const smooth = x => x * x * (3 - 2 * x);
 
@@ -29,7 +34,7 @@ export function makeTour({ clock, choice, tree, flight }) {
     for (const t of ['mousedown', 'mouseup', 'click'])
       canvas.dispatchEvent(new MouseEvent(t, { clientX: x, clientY: y, bubbles: true }));
   };
-  // …and on the interface buttons for the final card
+  // …and on the interface buttons for the pane
   const clickEl = el => {
     el.dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
     el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
@@ -49,18 +54,18 @@ export function makeTour({ clock, choice, tree, flight }) {
     cx = glide.x0 + (glide.x1 - glide.x0) * e;
     cy = glide.y0 + (glide.y1 - glide.y0) * e;
     place();
-    move(cx, cy); // the hover card follows the cursor, like a real mouse
+    move(cx, cy); // the seat light follows the cursor, like a real mouse
     if (k >= 1) { const r = glide.res; glide = null; r(); }
   };
 
   const wait = ms => clock.wait(ms); // never setTimeout
 
-  // the free item of the level whose pick point sits nearest the middle of
-  // the screen, and that point (verified by the choice's own picking)
-  const nearestFree = items => {
+  // the seat whose pick point sits nearest the middle of the screen, and
+  // that point — verified by the choice's own picking, so the click lands
+  // on the seat the cursor is on
+  const nearestSeat = () => {
     let best = null, bp = null, bd = Infinity;
-    for (const it of items) {
-      if (it.taken) continue;
+    for (const it of choice.itemsAtLevel()) {
       const p = choice.pickPoint(it);
       if (!p) continue;
       const d = Math.hypot(p.x - innerWidth / 2, p.y - innerHeight / 2);
@@ -69,66 +74,65 @@ export function makeTour({ clock, choice, tree, flight }) {
     return { item: best, point: bp };
   };
 
-  let t0 = 0;
-  let chosenPart = null, chosenOption = null;
+  // ---- a head-turn on the look pad: glide the cursor onto the pad, press
+  // off-centre, hold, release. Synthetic pointers can't be captured, so the
+  // pad's setPointerCapture is stubbed for the drag and restored after —
+  // the contract the seat probe proved ----
+  const turnHead = async (fraction, seconds) => {
+    const pad = document.querySelector('#look-pad');
+    if (!pad) return;
+    const r = pad.getBoundingClientRect();
+    const x = r.left + r.width / 2 + fraction * r.width / 2;
+    const y = r.top + r.height / 2;
+    await glideTo(x, y, 0.5);
+    const native = pad.setPointerCapture;
+    pad.setPointerCapture = () => {};
+    const mk = type => pad.dispatchEvent(new PointerEvent(type, {
+      bubbles: true, clientX: x, clientY: y, pointerId: 7,
+      pointerType: 'mouse', buttons: 1, isPrimary: true,
+    }));
+    mk('pointerdown');
+    mk('pointermove');
+    await wait(seconds * 1000);
+    mk('pointerup');
+    pad.setPointerCapture = native;
+  };
 
   async function run() {
-    t0 = clock.now();
+    const t0 = clock.now();
     dot.hidden = false;
     place();
     await wait(400); // the opening shot breathes
 
-    // ---- through the levels in the 3D ----
-    let guard = 0;
-    while (!choice.isFinalOpen() && guard++ < tree.levels.length + 2) {
-      const items = choice.itemsAtLevel();
-      if (!items.length) break;
-      const taken = items.find(i => i.taken);
-      if (taken) {
-        const p = choice.pickPoint(taken);
-        if (p) {
-          await glideTo(p.x, p.y, 0.7);
-          await wait(900); // parked on it, the card says Taken
-          if (!choice.cardText().includes('Taken'))
-            console.log('tour: the card did not say Taken for ' + taken.name);
-        }
-      }
-      const { item, point } = nearestFree(items);
-      if (!item || !point) { console.log('tour: no free pickable item at this level'); break; }
-      await glideTo(point.x, point.y, 0.7);
-      await wait(300); // lit under the cursor
-      clickCanvas(point.x, point.y);
-      chosenPart = item.name;
-      // the choice flies to the item (1.6 s) and opens the next level or
-      // the final card
-      await flight.landed();
-      await wait(350);
-    }
-    if (!choice.isFinalOpen()) {
-      console.log('tour: the final card never opened');
+    // ---- find a seat through the choice's own picking, and sit in it ----
+    const { item, point } = nearestSeat();
+    if (!item || !point) {
+      console.log('tour: no pickable seat from the opening shot');
       window.tourDone = true;
       return;
     }
+    await glideTo(point.x, point.y, 0.7);
+    await wait(300); // the seat lights up under the cursor
+    clickCanvas(point.x, point.y);
+    await flight.landed(); // the glide to the seated eye pose (1.6 s)
+    await wait(350);
 
-    // ---- the final card: one or two free options, then Confirm ----
-    for (const b of choice.optionButtons().slice(0, 2)) {
-      const r = b.getBoundingClientRect();
+    // ---- one slow head-turn on the pad, then home ----
+    await turnHead(0.8, 0.9); // yaw pans ~37°, deliberately slow
+    await wait(400);
+
+    const open = document.querySelector('#look-open');
+    if (open) {
+      const r = open.getBoundingClientRect();
       await glideTo(r.x + r.width / 2, r.y + r.height / 2, 0.5);
-      await wait(400); // the colour shows on the 3D
-      clickEl(b);
-      chosenOption = b.innerText.replace(/\s+/g, ' ').trim();
-      await wait(250);
+      clickEl(open);
+      await flight.landed(); // the glide back to the opening shot (1.6 s)
     }
-    const btn = choice.confirmButton();
-    const r = btn.getBoundingClientRect();
-    await glideTo(r.x + r.width / 2, r.y + r.height / 2, 0.5);
-    await wait(250);
-    clickEl(btn);
-    await wait(2000); // the CONFIRMED stamp stays, as the course asks
+    await wait(1400); // the opening shot breathes again
 
     const secs = clock.now() - t0;
     window.tourDone = true;
-    console.log(`tour done: ${chosenPart} · ${chosenOption}, ${secs.toFixed(1)} s`);
+    console.log(`tour done: ${item.name}, ${secs.toFixed(1)} s`);
   }
 
   return {

@@ -68,6 +68,9 @@ export function fitShot(shot, aspect) {
 export function makeFlight(camera, controls, clock) {
   let f = null;       // the flight in the air
   let landedP = null; // promise that resolves when the camera arrives
+  const landers = []; // callbacks fired the moment a flight lands — the
+  // view just moved under the mouse, so anything reading the view (the
+  // choice's hover light) refreshes itself instead of going stale
 
   const api = {
     // flight.to(shot, seconds = 1.6) moves the camera position, the
@@ -108,8 +111,11 @@ export function makeFlight(camera, controls, clock) {
         f = null;
         controls.enabled = wasEnabled; // back to the state it had before
         done();
+        for (const cb of landers) cb();
       }
     },
+    // register a landing callback (choice.js: refresh the hover light)
+    onLanded: cb => { landers.push(cb); },
   };
   return api;
 }

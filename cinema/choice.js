@@ -137,6 +137,12 @@ export function makeChoice({ camera, renderer, tree, flight }) {
   let level = 0;
   let hovered = null;
   let chosen = null;
+  // cinema copy: the picked seat. A click SELECTS it — the orange tint
+  // stays through flights, panning and orbiting until it is confirmed
+  // (Confirm in the look pane). distinct from `hovered`, which follows
+  // the mouse and turns off when it leaves
+  let selected = null;
+  let seatConfirmed = false;
   let finalItem = null; // the part the final card is open on, null when closed
   let confirmed = false; // the open card's Confirm has been pressed
   let mouse = { x: 0, y: 0 };
@@ -175,14 +181,32 @@ export function makeChoice({ camera, renderer, tree, flight }) {
 
     const lit = i => i && !i.taken && !i.chosenOption; // a chosen finish shows its own colour
     if (next !== hovered) {
-      if (lit(hovered)) setEmissive(hovered, false);
+      // the SELECTED seat stays orange even when the mouse leaves it —
+      // only an unselected hover light turns off
+      if (lit(hovered) && hovered !== selected) setEmissive(hovered, false);
       hovered = next;
       if (lit(hovered)) setEmissive(hovered, true);
     }
-    // no hover card on this subject: seat picking needs no price/details
-    // pane — the orange light and the glide are the feedback
-    card.hidden = true;
+    // hover card (user feedback): the seat's name and its row/seat details
+    // follow the cursor; hidden when nothing pickable is under the mouse
+    if (hovered && !hovered.taken) {
+      card.innerHTML = `<b>${hovered.name}</b>` +
+        (hovered.details ? `<span>${hovered.details}</span>` : '');
+      card.hidden = false;
+      // keep the card on screen: offset from the cursor, clamped to the window
+      const w = card.offsetWidth, h = card.offsetHeight;
+      card.style.left = `${Math.max(8, Math.min(mx + 16, innerWidth - w - 8))}px`;
+      card.style.top = `${Math.max(8, Math.min(my + 18, innerHeight - h - 8))}px`;
+    } else {
+      card.hidden = true;
+    }
   };
+
+  // every flight — a seat click, a pane button, a key — moves the view
+  // under a mouse that may not move: refresh the hover the moment any
+  // flight lands, so the light always matches the view, never a stale
+  // seat from the old one (flight.js fires the landers on landing)
+  flight.onLanded?.(() => updateHover());
 
   // drag and click live together: scene.js leaves OrbitControls on, so a
   // press that moves more than a few pixels is an orbit and never a pick;
@@ -206,6 +230,12 @@ export function makeChoice({ camera, renderer, tree, flight }) {
     track(ev.clientX, ev.clientY);
     if (!dragging) updateHover();
   });
+
+  // the hover card must not go stale: it hides the moment the mouse leaves
+  // the 3D (onto the pane, the title, …) or a press starts on interface —
+  // whatever is under the cursor there is not a seat
+  canvas.addEventListener('mouseleave', () => { card.hidden = true; });
+  addEventListener('pointerdown', ev => { if (ev.target !== canvas) card.hidden = true; }, true);
 
   // ---- a click flies (flight.js) to the item's shot, or frames the item
   // from where you look now, and opens its children; on the last level it
@@ -303,6 +333,17 @@ export function makeChoice({ camera, renderer, tree, flight }) {
     // the card is open on is ignored: the picks there are its options, and
     // a stray click must not wipe a chosen finish
     if (!fin.hidden && hovered === finalItem) return;
+    // cinema copy: a click SELECTS the seat (user feedback) — it keeps its
+    // orange tint until it is confirmed, through flights and free drags.
+    // Picking a different seat moves the selection and re-opens confirmation
+    if (hovered !== selected) {
+      const prev = selected;
+      selected = hovered;
+      if (prev && prev !== selected) setEmissive(prev, false);
+      setEmissive(selected, true);
+      seatConfirmed = false;
+      emit(); // the look pane's Confirm button follows the selection
+    }
     flyTo(hovered);
     if (hovered.options) openFinal(hovered);
     else if (hovered.children) descend(hovered);
@@ -351,6 +392,16 @@ export function makeChoice({ camera, renderer, tree, flight }) {
     }
   };
   count(tree.items);
+
+  // ---- cinema copy: confirming the selection. The Confirm button lives in
+  // the look pane (scene.js wires them); pressing it marks the selected seat
+  // confirmed — the orange tint stays, that seat is yours. Picking another
+  // seat starts a fresh, unconfirmed selection ----
+  const confirmSelection = () => {
+    if (!selected || seatConfirmed) return;
+    seatConfirmed = true;
+    emit();
+  };
 
   // ---- what the auto tour of Lesson 06 reads, all through the same
   // picking the mouse uses, so a point it clicks is a point that lights
@@ -448,6 +499,9 @@ export function makeChoice({ camera, renderer, tree, flight }) {
     counts: { items: nItems, taken: nTaken },
     aim, pickAt, pickPoint, itemsAtLevel, optionButtons, confirmButton,
     hovered: () => hovered, // the item under the mouse, for the real page's mask
+    selected: () => selected,             // the picked seat, until confirmed
+    selectionConfirmed: () => seatConfirmed,
+    confirmSelection,
     meshesOf,              // the meshes an item owns, for the same mask
     level: () => level,
     isFinalOpen: () => !fin.hidden,

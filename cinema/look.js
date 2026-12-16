@@ -20,6 +20,7 @@ export function makeLook({ camera, controls, clock, home = null, flight = null, 
     <div id="look-pad" title="Drag to look around">
       <div id="look-dot"></div>
     </div>
+    <button id="look-confirm" type="button" hidden></button>
     <div id="look-row">
       <button id="look-home" type="button" title="Face the screen from here">Re-centre</button>
       <button id="look-open" type="button" title="Fly back to the opening shot">Opening</button>
@@ -103,6 +104,13 @@ export function makeLook({ camera, controls, clock, home = null, flight = null, 
   pane.querySelector('#look-open').onclick = () => goto(openShot);
   pane.querySelector('#look-stage').onclick = () => goto(stageShot);
 
+  // the confirm button, above Re-centre (user feedback): hidden until the
+  // page shows it — look.js knows nothing about WHAT is being confirmed,
+  // scene.js wires the choice's selection to it
+  const confirmBtn = pane.querySelector('#look-confirm');
+  let confirmHandler = null;
+  confirmBtn.addEventListener('click', () => confirmHandler?.());
+
   // ---- per frame (scene.js calls this; slow, deliberate head-turn speeds)
   const frame = () => {
     if (engaged) {
@@ -122,5 +130,8 @@ export function makeLook({ camera, controls, clock, home = null, flight = null, 
     frame,
     hold: () => engaged,        // scene.js: skip controls.update() while held
     engaged: () => engaged,
+    showConfirm: (label = 'Confirm') => { confirmBtn.textContent = label; confirmBtn.hidden = false; },
+    hideConfirm: () => { confirmBtn.hidden = true; },
+    setConfirmHandler: cb => { confirmHandler = cb; },
   };
 }

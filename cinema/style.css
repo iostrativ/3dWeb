@@ -45,6 +45,9 @@ body.clean { cursor: none; }
   -webkit-backdrop-filter: blur(6px);
   z-index: 3;
 }
+/* the seat hover card: name over its row/seat details */
+#choice-card b { display: block; }
+#choice-card span { display: block; margin-top: 2px; font-size: 12px; opacity: 0.75; }
 
 #choice-back {
   top: auto;
@@ -332,6 +335,20 @@ body.panel #title { display: none; }
   pointer-events: none;
 }
 #look-row { display: flex; align-items: center; gap: 6px; }
+/* the confirm button, above Re-centre (user feedback): orange like the
+   selected seat, shown by choice.js through scene.js while a seat awaits
+   confirmation */
+#look-confirm {
+  border: 0;
+  border-radius: 999px;
+  padding: 6px 14px;
+  background: rgba(255, 122, 18, 0.92);
+  color: #1a120a;
+  font: 600 12px system-ui, sans-serif;
+  cursor: pointer;
+  white-space: nowrap;
+}
+#look-confirm:hover { background: #ff8b2e; }
 #look-row button {
   border: 0;
   border-radius: 999px;
