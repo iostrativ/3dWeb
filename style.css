@@ -19,6 +19,7 @@ canvas { display: block; }
   font: 500 13px/1.2 system-ui, sans-serif;
   letter-spacing: 0.02em;
   backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
   opacity: 1;
   transition: opacity 0.2s;
   user-select: none;
@@ -41,6 +42,7 @@ body.clean { cursor: none; }
   color: #f2f2f0;
   font: 500 13px/1.35 system-ui, sans-serif;
   backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
   z-index: 3;
 }
 
@@ -53,6 +55,9 @@ body.clean { cursor: none; }
 
 #choice-final {
   position: fixed;
+  /* left:auto — .ui's left:16px would over-constrain the box (left+right+
+     width) and pin the card to the left, on top of the product panel */
+  left: auto;
   right: 18px;
   top: 50%;
   transform: translateY(-50%);
@@ -63,6 +68,7 @@ body.clean { cursor: none; }
   color: #f2f2f0;
   font: 500 13px/1.4 system-ui, sans-serif;
   backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   z-index: 4;
 }
 #choice-final h2 { margin: 0 0 2px; font-size: 15px; }
@@ -162,6 +168,7 @@ body.clean { cursor: none; }
   font-weight: 500;
   letter-spacing: 0.02em;
   backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
   opacity: 0;
   transition: opacity 0.6s ease;
 }
@@ -196,3 +203,92 @@ body.entrying .ui { opacity: 0; pointer-events: none; transition: none; }
 body.real.playing .ui { opacity: 0; transition: none; }
 /* the 3D stays hidden until the opening still has decoded */
 body.real:not(.ready) canvas { visibility: hidden; }
+
+/* the product panel (panel.js): the store page beside the 3D. Light and
+   clean against the dark glass of the choice UI — a product page, not a
+   HUD. Pure information: pointer-events none, so the canvas underneath
+   keeps every drag, click and pick. */
+body.panel #title { display: none; }
+#product {
+  position: fixed;
+  top: 16px;
+  left: 16px;
+  width: 292px;
+  max-height: calc(100vh - 32px);
+  overflow: hidden;
+  padding: 18px 20px 16px;
+  border: 1px solid rgba(17, 17, 17, 0.08);
+  border-radius: 14px;
+  background: rgba(252, 251, 249, 0.94);
+  color: #16181a;
+  font: 400 13px/1.5 system-ui, sans-serif;
+  letter-spacing: 0;
+  box-shadow: 0 10px 34px rgba(10, 14, 18, 0.18);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  pointer-events: none;
+  z-index: 2;
+}
+#product .p-name { margin: 0; font-size: 19px; font-weight: 650; letter-spacing: 0.02em; }
+#product .p-sub { margin: 2px 0 0; opacity: 0.65; }
+#product .p-article { margin: 8px 0 0; font-size: 11.5px; opacity: 0.55; letter-spacing: 0.08em; text-transform: uppercase; }
+#product .p-price { margin: 4px 0 0; }
+#product .p-price b { font-size: 21px; font-weight: 650; }
+#product .p-price span { opacity: 0.6; }
+#product .p-blurb { margin: 10px 0 0; opacity: 0.8; }
+#product .p-specs { margin: 12px 0 0; border-top: 1px solid rgba(17, 17, 17, 0.12); }
+#product .p-specs > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 0;
+  border-bottom: 1px solid rgba(17, 17, 17, 0.07);
+}
+#product dt { opacity: 0.55; }
+#product dd { margin: 0; text-align: right; font-weight: 500; }
+#product .p-config { margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(17, 17, 17, 0.12); }
+#product .p-config h3 {
+  margin: 0 0 6px;
+  font-size: 11.5px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+#product .p-empty { margin: 0; opacity: 0.55; }
+#product .p-rows { list-style: none; margin: 0; padding: 0; }
+#product .p-rows li { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
+#product .p-rows .sw { width: 12px; height: 12px; border-radius: 3px; border: 1px solid rgba(0, 0, 0, 0.15); flex: none; }
+#product .p-rows .part { font-weight: 500; }
+#product .p-rows .fin { flex: 1; opacity: 0.75; }
+#product .p-rows .delta { font-size: 12px; opacity: 0.55; }
+#product .p-total { display: flex; justify-content: space-between; margin: 8px 0 0; padding-top: 6px; border-top: 1px solid rgba(17, 17, 17, 0.07); font-weight: 500; }
+#product .p-confirmed { margin: 8px 0 0; color: #ff7a12; font-size: 12px; font-weight: 700; letter-spacing: 0.1em; }
+/* narrow screens: the panel becomes a bottom sheet — trimmed to the
+   product identity and the live summary, so it stays out of the lamp's
+   way; while the finish card is open (a bottom sheet too) it fades out */
+@media (max-width: 700px) {
+  #product {
+    top: auto;
+    bottom: 12px;
+    left: 10px;
+    right: 10px;
+    width: auto;
+    max-height: 40vh;
+    padding: 14px 16px 12px;
+  }
+  #product .p-blurb, #product .p-specs, #product .p-sub, #product .p-article { display: none; }
+  #choice-final:not([hidden]) ~ #product { opacity: 0; }
+  /* the card becomes the bottom sheet; Back moves to the top, clear of it */
+  #choice-final {
+    left: 10px;
+    right: 10px;
+    width: auto;
+    top: auto;
+    bottom: 10px;
+    transform: none;
+    max-height: 60vh;
+    overflow-y: auto;
+  }
+  #choice-back { top: 14px; bottom: auto; }
+}

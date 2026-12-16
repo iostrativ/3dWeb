@@ -38,6 +38,12 @@ under it.
   While the card is open the mouse still picks: clicking a *different*
   part glides to it and switches the card; clicking the part the card
   is open on is ignored (so a stray click never wipes a chosen finish).
+- **The product panel** (left) — the store page beside the 3D: name,
+  article number, measures, price, and *Your RÖDFLIK*, the configurator
+  summary that updates live as you choose finishes and confirms. Pure
+  information: it never blocks the canvas, and it hides with the rest of
+  the interface in `?clean=1`, during the entry glide and while a clip
+  plays in `?real=1`.
 - **Back** / **Esc** — go one level up.
 - **Keys 1–5** — fly between the five camera shots (hero, shade, base,
   top, back, plus the arm shot).
@@ -63,6 +69,7 @@ under it.
 | `scene.js` | renderer, lights, environment, controls, render loop, URL params |
 | `subject.js` | the lamp at real scale (every measure sourced), plus the choice tree |
 | `choice.js` | generic hover / click / final-card choice engine — works against any choice tree, not just this lamp |
+| `panel.js` | the product panel: the store page beside the 3D — name, article, measures, price and the live configurator summary |
 | `flight.js` | smooth eased camera flights and the recordable clock |
 | `entry.js` | the front door: the cinematic glide-in on a plain load — card, landing, hint; pure 3D choreography |
 | `tour.js` | the auto tour: a drawn cursor plays the choice with real pointer events |

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { shotPos } from './flight.js';
+import { shotPos, fitShot } from './flight.js';
 
 // entry.js — the front door of the website: the cinematic glide-in.
 // On load the camera starts pulled back from the opening shot — further
@@ -15,8 +15,13 @@ import { shotPos } from './flight.js';
 // ?real=1, ?rec=1, ?auto=1, ?clean=1 or a ?shot= deep link).
 export function makeEntry({ camera, controls, flight, shot, seconds = 3.2 }) {
   const root = document.getElementById('entry');
+  // the hint speaks the visitor's input: scroll on a mouse, pinch on touch
+  if (matchMedia('(pointer: coarse)').matches) {
+    const hint = root.querySelector('.entry-hint');
+    if (hint) hint.textContent = 'Drag to explore · pinch to zoom';
+  }
   const t = new THREE.Vector3(...shot.target);
-  const p1 = shotPos(shot);
+  const p1 = shotPos(fitShot(shot, camera.aspect));
   // the start pose: the same view direction, pulled back half as far
   // again, lifted a little, one notch wider — the glide reads as a
   // settle into the product, not a trick

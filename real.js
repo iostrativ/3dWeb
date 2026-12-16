@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { rec, shotPos } from './flight.js';
+import { rec, shotPos, fitShot } from './flight.js';
 import { shots } from './subject.js';
 
 // real.js — Lesson 09, the real page. With ?real=1 the page shows photos
@@ -231,7 +231,7 @@ export function makeReal({ scene, camera, renderer, subject, controls, clock, ch
     const shot = cur.shot;
     camera.fov = shot.fov ?? camera.fov;
     camera.aspect = A;
-    camera.position.copy(shotPos(shot));
+    camera.position.copy(shotPos(fitShot(shot, camera.aspect)));
     controls.target.set(...shot.target);
     camera.updateProjectionMatrix();
     // real mode has no orbit controls to orient the camera, and a position

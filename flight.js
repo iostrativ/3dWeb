@@ -50,6 +50,21 @@ export function shotPos(shot) {
   return p;
 }
 
+// Portrait windows crop horizontally: the horizontal fov shrinks with the
+// aspect, so a shot framed for a wide window overflows a phone. Pull the
+// camera back along the same bearing until the horizontal coverage matches
+// a 3:2 window, capped so close-ups stay close-ups. A no-op at 3:2 and
+// wider — desktop and the recordings are untouched.
+const FIT_ASPECT = 1.2, MAX_FIT = 2.6;
+export function fitShot(shot, aspect) {
+  // a shot already framed for this window (choice.js's bbox fallback) opts out
+  if (!shot || shot.noFit || !(aspect < FIT_ASPECT)) return shot;
+  const k = Math.min(FIT_ASPECT / aspect, MAX_FIT);
+  const t = new THREE.Vector3(...shot.target);
+  const p = new THREE.Vector3(...shot.pos).sub(t).multiplyScalar(k).add(t);
+  return { ...shot, pos: p.toArray() };
+}
+
 export function makeFlight(camera, controls, clock) {
   let f = null;       // the flight in the air
   let landedP = null; // promise that resolves when the camera arrives
@@ -65,7 +80,7 @@ export function makeFlight(camera, controls, clock) {
         p0: camera.position.clone(),
         t0: controls.target.clone(),
         f0: camera.fov,
-        p1: shotPos(shot),
+        p1: shotPos(fitShot(shot, camera.aspect)),
         t1: new THREE.Vector3(...shot.target),
         f1: shot.fov ?? camera.fov,
         start: clock.now(),

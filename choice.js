@@ -105,6 +105,7 @@ export function makeChoice({ camera, renderer, tree, flight }) {
   let hovered = null;
   let chosen = null;
   let finalItem = null; // the part the final card is open on, null when closed
+  let confirmed = false; // the open card's Confirm has been pressed
   let mouse = { x: 0, y: 0 };
 
   const setTitle = () => { title.textContent = `Choose your ${tree.levels[level]}`; };
@@ -184,15 +185,24 @@ export function makeChoice({ camera, renderer, tree, flight }) {
   // from where you look now, and opens its children; on the last level it
   // opens the final card ----
   const flyTo = item => {
+    // On wide windows the authored shot is the composition. On narrow ones
+    // (phones, portrait tablets) a tight close-up crops, so frame the
+    // part's own box from wherever you look — centred and whole at any
+    // aspect.
     const shot = typeof item.shot === 'function' ? item.shot() : item.shot;
-    if (shot) { flight.to(shot); return; }
+    if (shot && camera.aspect >= 1) { flight.to(shot); return; }
     const box = new THREE.Box3();
     for (const m of meshesOf(item)) box.expandByObject(m);
     const c = box.getCenter(new THREE.Vector3());
     const r = box.getSize(new THREE.Vector3()).length() / 2;
-    const dist = r / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2)) * 1.2;
+    // the binding angle is the narrower of the vertical and horizontal
+    // half-fovs: on a portrait window the horizontal one binds
+    const vh = THREE.MathUtils.degToRad(camera.fov / 2);
+    const hh = Math.atan(Math.tan(vh) * camera.aspect);
+    const dist = r / Math.sin(Math.min(vh, hh)) * 1.2;
     const dir = camera.position.clone().sub(c).normalize();
-    flight.to({ pos: c.clone().addScaledVector(dir, dist).toArray(), target: c.toArray(), fov: camera.fov });
+    // noFit: this shot is already framed for the current window
+    flight.to({ pos: c.clone().addScaledVector(dir, dist).toArray(), target: c.toArray(), fov: camera.fov, noFit: true });
   };
 
   const closeFinal = () => {
@@ -236,12 +246,17 @@ export function makeChoice({ camera, renderer, tree, flight }) {
         opts.querySelectorAll('.opt').forEach(x => x.classList.remove('sel'));
         b.classList.add('sel');
         renderTotal();
+        confirmed = false; // a new pick un-stamps the previous confirmation
+        fin.querySelector('#stamp').hidden = true; // …on the card too
+        emit();
       };
       opts.appendChild(b);
     }
     fin.querySelector('[data-a=another]').onclick = closeFinal;
     fin.querySelector('[data-a=confirm]').onclick = () => {
       fin.querySelector('#stamp').hidden = false;
+      confirmed = true;
+      emit();
     };
     renderTotal();
   };
@@ -380,6 +395,21 @@ export function makeChoice({ camera, renderer, tree, flight }) {
   const optionButtons = () => [...fin.querySelectorAll('.opt')].filter(b => !b.disabled);
   const confirmButton = () => fin.querySelector('[data-a=confirm]');
 
+  // ---- the live selection, for the product panel (panel.js): one row per
+  // item with a chosen option; the total is the level-0 base plus every
+  // chosen option's price. Every change dispatches choice:change, so the
+  // panel re-renders without polling ----
+  const basePrice = () => tree.items.reduce((s, i) => s + (i.price ?? 0), 0);
+  const selection = () => {
+    const rows = [];
+    for (const e of entries) {
+      const o = e.item.chosenOption;
+      if (o) rows.push({ name: e.item.name, option: o.name, swatch: o.swatch, delta: o.price ?? 0 });
+    }
+    return { rows, base: basePrice(), total: basePrice() + rows.reduce((s, r) => s + r.delta, 0) };
+  };
+  const emit = () => window.dispatchEvent(new CustomEvent('choice:change', { detail: selection() }));
+
   return {
     counts: { items: nItems, taken: nTaken },
     aim, pickAt, pickPoint, itemsAtLevel, optionButtons, confirmButton,
@@ -388,5 +418,7 @@ export function makeChoice({ camera, renderer, tree, flight }) {
     level: () => level,
     isFinalOpen: () => !fin.hidden,
     cardText: () => (card.hidden ? '' : card.innerText),
+    selection,             // the configurator summary for the product panel
+    confirmed: () => confirmed,
   };
 }

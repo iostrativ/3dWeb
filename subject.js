@@ -5,6 +5,24 @@ import * as THREE from 'three';
 
 export const info = { name: 'IKEA RÖDFLIK desk lamp, gray-green (705.827.16)' };
 
+// The store page (the product panel, panel.js). Every line sourced from
+// subject.md — published measures and materials from IKEA, the rest marked
+// there as estimates.
+export const product = {
+  name: 'RÖDFLIK desk lamp',
+  sub: 'Gray-green, powder-coated steel',
+  article: '705.827.16',
+  blurb: 'An old-enameled industrial classic: a curved tube arm with brass sleeve and ball joint, and a domed shade that tilts where you point it. Toggle switch on the neck.',
+  specs: [
+    ['Size W × H × D', '30 × 43 × 16 cm'],
+    ['Base diameter', '16 cm'],
+    ['Shade diameter', '14 cm'],
+    ['Weight', '1.59 kg'],
+    ['Bulb', 'max 8.6 W, E12 globe'],
+    ['Materials', 'powder-coated steel, copper details'],
+  ],
+};
+
 // Colours read from the pixels of the official photos (refs/) through a
 // canvas in Chrome, checked against the white/grey parts of the same
 // photos (see docs/lesson-03.md). Not guesses.

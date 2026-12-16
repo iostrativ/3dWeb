@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { info, buildSubject, look as subjectLook, context, shots, choices } from './subject.js';
-import { makeClock, makeFlight, shotPos, rec } from './flight.js';
+import { info, buildSubject, look as subjectLook, context, shots, choices, product as productInfo } from './subject.js';
+import { makeClock, makeFlight, shotPos, fitShot, rec } from './flight.js';
 import { makeChoice } from './choice.js';
 import { makeTour } from './tour.js';
 import { makeReal } from './real.js';
 import { makeEntry } from './entry.js';
+import { makePanel } from './panel.js';
 
 // Real metres everywhere: 1 unit = 1 metre.
 
@@ -146,6 +147,15 @@ if (real && tree) {
   realCtl.ready.then(() => { realReady = true; document.body.classList.add('ready'); });
 }
 
+// the product panel: the store page beside the 3D — name, article, measures,
+// price and the live configurator summary. Pure information (pointer-events
+// none), so it never blocks the canvas; body.panel also retires the title
+// pill, whose name + article the panel now carries.
+if (productInfo && tree) {
+  document.body.classList.add('panel');
+  window.panel = makePanel({ product: productInfo, tree, choice });
+}
+
 const shotNames = Object.keys(shots ?? {});
 console.log('shots: ' + shotNames.join(', '));
 
@@ -153,7 +163,7 @@ console.log('shots: ' + shotNames.join(', '));
 const openShot = (params.get('shot') && shots[params.get('shot')]) ? shots[params.get('shot')] : (tree?.start ?? shots?.hero);
 if (openShot) {
   camera.fov = openShot.fov;
-  camera.position.copy(shotPos(openShot));
+  camera.position.copy(shotPos(fitShot(openShot, camera.aspect)));
   controls.target.set(...openShot.target);
 }
 camera.updateProjectionMatrix();
