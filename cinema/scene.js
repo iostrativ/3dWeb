@@ -45,6 +45,7 @@ const ground = new THREE.Mesh(
   new THREE.MeshStandardMaterial({ color: '#a3a099', roughness: 0.95, metalness: 0 })
 );
 ground.rotation.x = -Math.PI / 2;
+ground.position.y = -0.1; // room-scale subjects bring their own floor at y = 0; never Z-fight with it
 ground.receiveShadow = true;
 scene.add(ground);
 
@@ -83,17 +84,21 @@ scene.traverse(o => {
   if (o.material) [].concat(o.material).forEach(m => { m.envMapIntensity = look.env; });
 });
 
-// sun follows the preset direction, 1.5 m from the subject; shadow box fits it
-sun.position.copy(centre).addScaledVector(new THREE.Vector3(...look.dir).normalize(), 1.5);
+// sun follows the preset direction; its distance and the shadow box fit the
+// subject's OWN scale — 1.5 m suits a hand-sized product, a 16 × 22 m room
+// needs the sun outside its bounding sphere (step 1's engine note, fixed
+// generically here: every subject gets a shadow box that contains it)
+const half = Math.max(size.x, size.y, size.z) / 2 + 0.15;
+const sunDist = Math.max(1.5, R + half + 1);
+sun.position.copy(centre).addScaledVector(new THREE.Vector3(...look.dir).normalize(), sunDist);
 sun.target.position.copy(centre);
 scene.add(sun.target);
-const half = Math.max(size.x, size.y, size.z) / 2 + 0.15;
 sun.shadow.camera.left = -half;
 sun.shadow.camera.right = half;
 sun.shadow.camera.top = half;
 sun.shadow.camera.bottom = -half;
-sun.shadow.camera.near = 0.3;
-sun.shadow.camera.far = 3.0;
+sun.shadow.camera.near = Math.max(0.3, sunDist - R - 1);
+sun.shadow.camera.far = sunDist + R + 1;
 sun.shadow.camera.updateProjectionMatrix();
 
 // ---------- context, shots and the cameras ----------
