@@ -71,6 +71,21 @@ Tree: auditorium → block → recliner (lesson-13 pattern, `children` levels,
 `{ mesh, ids }` targets on the instanced seat grid). A few sold-out blocks
 + grey taken seats (seeded RNG, ~⅓), finishes = chenille colours per seat.
 
+**As built (step 5 + revision)** — deltas from this plan, both recorded:
+- **One level, per seat**: the user sells *cinema seats*, not recliners,
+  and wants no product/choice panes — so the tree is a single level of
+  80 seats (`choice ready: seat, 80 items`). No sections, no fabrics, no
+  prices, no taken seats. Click a seat → the camera glides to the seated
+  eye pose behind it (1.05 m above the platform, 0.42 m behind the
+  headrest, looking at the screen centre).
+- Seat names `A1…H10` (row letter front → back, seat number left → right).
+- The step-5 look pane remains (`cinema/look.js`): a slow 360° drag-pad
+  that pans the view in place anywhere on the page; Re-centre faces the
+  screen; on release the orbit target is re-planted straight ahead so
+  move-and-drag hands back without a snap.
+- The 4 blocks above (Front/Middle/Back/Prime) remain only as a naming
+  convention for rows A–H; they are no longer pickable levels.
+
 ## 5. Materials & palette
 
 - Recliner: chenille fabric — metalness 0, roughness 0.9. **Sampled in

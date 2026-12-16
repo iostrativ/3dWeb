@@ -1,13 +1,13 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { info, buildSubject, look as subjectLook, context, shots, choices, product as productInfo } from './subject.js';
+import { info, buildSubject, look as subjectLook, context, shots, choices } from './subject.js';
 import { makeClock, makeFlight, shotPos, fitShot, rec } from './flight.js';
 import { makeChoice } from './choice.js';
 import { makeTour } from './tour.js';
 import { makeReal } from './real.js';
 import { makeEntry } from './entry.js';
-import { makePanel } from './panel.js';
+import { makeLook } from './look.js';
 
 // Real metres everywhere: 1 unit = 1 metre.
 
@@ -152,15 +152,6 @@ if (real && tree) {
   realCtl.ready.then(() => { realReady = true; document.body.classList.add('ready'); });
 }
 
-// the product panel: the store page beside the 3D — name, article, measures,
-// price and the live configurator summary. Pure information (pointer-events
-// none), so it never blocks the canvas; body.panel also retires the title
-// pill, whose name + article the panel now carries.
-if (productInfo && tree) {
-  document.body.classList.add('panel');
-  window.panel = makePanel({ product: productInfo, tree, choice });
-}
-
 const shotNames = Object.keys(shots ?? {});
 console.log('shots: ' + shotNames.join(', '));
 
@@ -185,6 +176,8 @@ const entry = openShot && !real && !rec && params.get('auto') !== '1' && params.
 // the scene and camera for console poking: raycast, inspect lights, debug
 window.scene = scene;
 window.camera = camera;
+window.controls = controls;
+window.THREE = THREE;
 
 // the real page covers the canvas with photos and clips: drawing the 3D
 // underneath every frame only steals time from the video, so once the
@@ -218,6 +211,14 @@ if (tree && params.get('auto') === '1') {
 scene.fog.near = Math.max(dist * 2, 2);
 scene.fog.far = camera.far * 0.95;
 
+// the look-around pane (step 5): drag the pad to pan the view 360° from
+// where you stand — free move-and-drag, or while sitting in a chosen seat
+// (then it is the only movement until the card is confirmed/closed). The
+// render loop hands the camera to it while it holds. Not on the real page:
+// there the photos own the camera. home = the room's focal point (the
+// screen shot's target), so Re-centre faces the screen.
+if (!real) window.lookCtl = makeLook({ camera, controls, clock, flight, home: shots?.screen?.target, openShot, stageShot: shots?.fromScreen });
+
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
@@ -239,7 +240,8 @@ let announced = false;
 function frame() {
   if (tour) tour.update(); // the drawn cursor glides on the same clock
   flight.update();
-  if (!flight.busy()) controls.update();
+  window.lookCtl?.frame(); // the look pane pans the view (position never moves)
+  if (!flight.busy() && !window.lookCtl?.hold()) controls.update();
   if (camera.position.y < 0.3) camera.position.y = 0.3; // never under the ground
   if (!realReady) renderer.render(scene, camera);
   if (!announced) { announced = true; console.log('scene ready'); }

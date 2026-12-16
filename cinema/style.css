@@ -292,3 +292,62 @@ body.panel #title { display: none; }
   }
   #choice-back { top: 14px; bottom: auto; }
 }
+
+/* the look-around pane (step 5): bottom-right, clear of the final card
+   (right, vertically centred) and the Back button (bottom-left) */
+#look {
+  top: auto;
+  bottom: 14px;
+  left: auto;
+  right: 18px;
+  padding: 12px 14px 10px;
+  border-radius: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  z-index: 5;
+}
+#look-pad {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  cursor: grab;
+  touch-action: none;
+}
+#look-pad:active { cursor: grabbing; background: rgba(255, 255, 255, 0.14); }
+#look-dot {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  border-radius: 50%;
+  background: #ff7a12;
+  box-shadow: 0 0 10px rgba(255, 122, 18, 0.85);
+  pointer-events: none;
+}
+#look-row { display: flex; align-items: center; gap: 6px; }
+#look-row button {
+  border: 0;
+  border-radius: 999px;
+  padding: 5px 11px;
+  background: rgba(255, 255, 255, 0.16);
+  color: #f2f2f0;
+  font: 500 12px system-ui, sans-serif;
+  cursor: pointer;
+  white-space: nowrap;
+}
+#look-row button:hover { background: rgba(255, 255, 255, 0.28); }
+#look-label { font-size: 11px; opacity: 0.7; }
+
+/* narrow windows: the pane tucks smaller so the bottom-sheet card fits */
+@media (max-width: 640px) {
+  #look { right: 10px; bottom: 10px; padding: 8px; }
+  #look-pad { width: 72px; height: 72px; }
+  #look-label { display: none; }
+}

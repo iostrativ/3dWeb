@@ -40,26 +40,54 @@ export function makeChoice({ camera, renderer, tree, flight }) {
   };
   walkItems(tree.items, 0);
 
-  // mesh -> { item, level, target }. A group's meshes belong to its item, but
-  // not the meshes of another item of the same level nested inside it: when
-  // two claims meet, the deeper container wins.
+  // cinema copy, generic fix: EVERY (item, target, mesh) triple gets an
+  // owner entry. The mesh→owner map stays as a picking shortcut, but only
+  // for meshes with a single claim — one InstancedMesh carrying many items
+  // (80 recliners, one mesh) picks by nearest instance, never by mesh.
+  const owners = [];
   const owner = new Map();
+  const claims = new Map(); // mesh → how many entries claim it
+  // (mesh, instance) → entry: a raycast hit names its own instance, so a
+  // seat is picked by what is UNDER the cursor, never by which instance
+  // centre happens to be nearest on screen (rows overlap visually from
+  // behind — 2D distance to centres picked the wrong row)
+  const instOwner = new Map();
   for (const e of entries) for (const t of e.item.targets ?? []) {
     const meshes = t.mesh.isMesh ? [t.mesh] : collect(t.mesh, []);
     for (const m of meshes) {
+      owners.push({ ...e, target: t, mesh: m });
+      claims.set(m, (claims.get(m) ?? 0) + 1);
+      if (t.ids) for (const id of t.ids) instOwner.set(`${m.uuid}:${id}`, e);
       const cur = owner.get(m);
       if (!cur || isDescendant(t.mesh, cur.target.mesh)) owner.set(m, { ...e, target: t, mesh: m });
     }
   }
+  const itemOfMesh = m => (claims.get(m) ?? 0) === 1 ? owner.get(m)?.item ?? null : null;
+  const itemOfHit = hit => {
+    if (hit.instanceId != null) {
+      const e = instOwner.get(`${hit.object.uuid}:${hit.instanceId}`);
+      if (e) return e.item;
+    }
+    return itemOfMesh(hit.object);
+  };
 
   // every mesh gets its own copy of its material first, so lighting one part
-  // never lights every part that shares it
-  for (const o of owner.values()) {
-    o.mesh.material = o.mesh.material.clone();
-    o.mesh.userData.baseColor = o.mesh.material.color.clone();
+  // never lights every part that shares it. Instance tints are snapshotted
+  // too, so an un-lighted instance returns to its OWN colour, not white.
+  const cloned = new Set();
+  for (const o of owners) {
+    if (cloned.has(o.mesh)) continue;
+    cloned.add(o.mesh);
+    // an InstancedMesh may carry an array of materials (fabric + base)
+    if (Array.isArray(o.mesh.material)) o.mesh.material = o.mesh.material.map(m => m.clone());
+    else {
+      o.mesh.material = o.mesh.material.clone();
+      o.mesh.userData.baseColor = o.mesh.material.color.clone();
+    }
+    if (o.mesh.instanceColor) o.mesh.userData.baseInstanceColor = o.mesh.instanceColor.clone();
   }
 
-  const meshesOf = item => [...owner.values()].filter(o => o.item === item).map(o => o.mesh);
+  const meshesOf = item => [...owners].filter(o => o.item === item).map(o => o.mesh);
 
   // taken items are grey from their own level down
   const grey = item => {
@@ -70,11 +98,16 @@ export function makeChoice({ camera, renderer, tree, flight }) {
 
   // ---- lighting: emissive on meshes, setColorAt on instances ----
   const setEmissive = (item, on) => {
-    for (const o of owner.values()) {
+    for (const o of owners) {
       if (o.item !== item) continue;
       if (o.target.ids) {
-        const c = new THREE.Color(on ? ORANGE : '#ffffff');
-        for (const id of o.target.ids) o.mesh.setColorAt(id, c);
+        const base = o.mesh.userData.baseInstanceColor;
+        for (const id of o.target.ids) {
+          const c = on ? new THREE.Color(ORANGE)
+            : base ? new THREE.Color().fromBufferAttribute(base, id)
+                   : new THREE.Color('#ffffff');
+          o.mesh.setColorAt(id, c);
+        }
         o.mesh.instanceColor.needsUpdate = true;
       } else {
         o.mesh.material.emissive.set(on ? ORANGE : '#000000');
@@ -114,12 +147,12 @@ export function makeChoice({ camera, renderer, tree, flight }) {
   // ---- hover: raycast only the meshes of the current level, and when the
   // ray falls between small instances take the instance whose centre is
   // nearest the mouse on screen, within 14 px ----
-  const pickMeshes = () => [...owner.values()].filter(o => o.level === level).map(o => o.mesh);
+  const pickMeshes = () => [...new Set(owners.filter(o => o.level === level).map(o => o.mesh))];
 
   const nearestInstanceItem = (x, y) => {
     let best = null, bd = 14;
     const v = new THREE.Vector3();
-    for (const o of owner.values()) {
+    for (const o of owners) {
       if (o.level !== level || !o.target.ids) continue;
       for (const id of o.target.ids) {
         o.mesh.getMatrixAt(id, M);
@@ -137,7 +170,7 @@ export function makeChoice({ camera, renderer, tree, flight }) {
   const updateHover = () => {
     ray.setFromCamera(ndc, camera);
     const hits = ray.intersectObjects(pickMeshes(), false);
-    let next = hits.length ? owner.get(hits[0].object)?.item ?? null : null;
+    let next = hits.length ? itemOfHit(hits[0]) : null;
     if (!next) next = nearestInstanceItem(mx, my);
 
     const lit = i => i && !i.taken && !i.chosenOption; // a chosen finish shows its own colour
@@ -146,16 +179,9 @@ export function makeChoice({ camera, renderer, tree, flight }) {
       hovered = next;
       if (lit(hovered)) setEmissive(hovered, true);
     }
-    if (hovered) {
-      card.hidden = false;
-      card.innerHTML = hovered.taken
-        ? `<b>${hovered.name}</b><br>Taken`
-        : `<b>${hovered.name}</b><br>${hovered.details ?? ''}<br>${tree.currency}${hovered.price}`;
-      card.style.left = Math.min(mouse.x + 16, innerWidth - 250) + 'px';
-      card.style.top = Math.min(mouse.y + 16, innerHeight - 110) + 'px';
-    } else {
-      card.hidden = true;
-    }
+    // no hover card on this subject: seat picking needs no price/details
+    // pane — the orange light and the glide are the feedback
+    card.hidden = true;
   };
 
   // drag and click live together: scene.js leaves OrbitControls on, so a
@@ -300,12 +326,13 @@ export function makeChoice({ camera, renderer, tree, flight }) {
   // raycast before it clicks ----
   const aim = name => {
     let best = null, bv = -1;
-    for (const o of owner.values()) {
+    for (const o of owners) {
       if (o.item.name !== name || o.target.ids) continue;
       const s = new THREE.Box3().setFromObject(o.mesh).getSize(new THREE.Vector3());
       const v = s.x * s.y * s.z;
       if (v > bv) { bv = v; best = o.mesh; }
     }
+    if (!best) return null; // nothing of the item is a plain mesh (all instances)
     const c = new THREE.Box3().setFromObject(best).getCenter(new THREE.Vector3()).project(camera);
     const s = toPx(c);
     return { x: s.x, y: s.y };
@@ -339,7 +366,7 @@ export function makeChoice({ camera, renderer, tree, flight }) {
     const v = new THREE.Vector2(n.x, n.y);
     ray.setFromCamera(v, camera);
     const hits = ray.intersectObjects(pickMeshes(), false);
-    let item = hits.length ? owner.get(hits[0].object)?.item ?? null : null;
+    let item = hits.length ? itemOfHit(hits[0]) : null;
     if (!item) item = nearestInstanceItem(x, y);
     return item;
   };
@@ -355,28 +382,35 @@ export function makeChoice({ camera, renderer, tree, flight }) {
   // of a tube frame or of a wall with a door is empty or belongs to another
   // item. Null when nothing of the item is pickable (off-screen, covered).
   const pickPoint = item => {
-    const os = [...owner.values()].filter(o => o.item === item);
+    const os = owners.filter(o => o.item === item);
     if (!os.length) return null;
     const inst = os.find(o => o.target.ids);
     if (inst) {
-      const world = (o, id) => {
-        o.mesh.getMatrixAt(id, M);
-        const v = new THREE.Vector3().setFromMatrixPosition(M);
-        return o.mesh.localToWorld(v);
-      };
-      const middle = new THREE.Vector3();
-      let n = 0;
-      for (const o of os) if (o.target.ids) for (const id of o.target.ids) { middle.add(world(o, id)); n++; }
-      if (n) middle.divideScalar(n);
-      let best = null, bd = Infinity;
-      for (const o of os) if (o.target.ids) for (const id of o.target.ids) {
-        const d = world(o, id).distanceTo(middle);
-        if (d < bd) { bd = d; best = world(o, id); }
+      // the instance origin sits at the chair's base, which from behind is
+      // usually COVERED by the row in front — sample points up the body
+      // (seat, back, headrest) and return the first screen point where
+      // the picker itself confirms this very item
+      const M = new THREE.Matrix4();
+      const v = new THREE.Vector3();
+      const OFFS = [
+        [0, 0.55, 0], [0, 0.85, 0], [0, 0.70, 0.30], [0, 0.70, -0.30],
+        [0.28, 0.60, 0], [-0.28, 0.60, 0], [0, 0.95, 0.15], [0, 0.30, 0],
+      ];
+      for (const o of os) {
+        if (!o.target.ids) continue;
+        for (const id of o.target.ids) {
+          o.mesh.getMatrixAt(id, M);
+          v.setFromMatrixPosition(M);
+          o.mesh.localToWorld(v);
+          for (const [dx, dy, dz] of OFFS) {
+            const w = v.clone();
+            w.x += dx; w.y += dy; w.z += dz;
+            const p = project(w);
+            if (pickAt(p.x, p.y) === item) return p;
+          }
+        }
       }
-      if (best) {
-        const p = project(best);
-        if (pickAt(p.x, p.y) === item) return p;
-      }
+      return null; // occluded or off-screen: no honest point to click
     }
     const GRID = [[0, 0], [12, 0], [-12, 0], [0, 12], [0, -12], [24, 0], [-24, 0], [0, 24], [0, -24],
       [36, 12], [-36, -12], [12, 24], [-12, -24], [48, 0], [-48, 0], [0, 48], [0, -48]];
@@ -399,7 +433,7 @@ export function makeChoice({ camera, renderer, tree, flight }) {
   // item with a chosen option; the total is the level-0 base plus every
   // chosen option's price. Every change dispatches choice:change, so the
   // panel re-renders without polling ----
-  const basePrice = () => tree.items.reduce((s, i) => s + (i.price ?? 0), 0);
+  const basePrice = () => tree.base ?? tree.items.reduce((s, i) => s + (i.price ?? 0), 0);
   const selection = () => {
     const rows = [];
     for (const e of entries) {
@@ -417,6 +451,7 @@ export function makeChoice({ camera, renderer, tree, flight }) {
     meshesOf,              // the meshes an item owns, for the same mask
     level: () => level,
     isFinalOpen: () => !fin.hidden,
+    finalItem: () => finalItem,  // the item the open card belongs to, else null
     cardText: () => (card.hidden ? '' : card.innerText),
     selection,             // the configurator summary for the product panel
     confirmed: () => confirmed,

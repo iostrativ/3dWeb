@@ -30,10 +30,71 @@ export const shots = {
   // crops — hence fov 41 on a steep axis. The 10.5 m proscenium wall is what
   // makes that window exist (step 3 revision of the 8.0 m estimate).
   hero: { pos: [0, 8.6, 22], target: [0, 0.3, -4], fov: 41 },
+  // Step 4 camera set — the keys 1…6 fly these in this order, every flight
+  // one straight line (flight.js). The story: the house → the screen from an
+  // audience eye → the terraces from the aisle → the front row → one
+  // recliner up close (step 5's choice tree lands here) → over the last row.
+  screen: { pos: [0, 3.0, 3.0], target: [0, 3.9, -11], fov: 46 }, // audience eye mid-house, clears row 5
+  rows:   { pos: [6.9, 3.6, 6.5], target: [-2, 1.4, -4], fov: 40 }, // right aisle, down the terraces
+  // Stage point of view: camera in front of row 1 (row fronts run z -5.5 …
+  // 9.2; screen face at z ≈ -10.9), 3.8 up — well over row 1's chair tops
+  // (1.497) — looking back across the front row into the house. An earlier
+  // pose sat at y 1.5 between chairs and was buried in back panels.
+  front:  { pos: [-3.6, 3.8, -8.6], target: [0.8, 1.0, -3.0], fov: 42 },
+  // Product three-quarter on the row-4 / col-6 recliner (chair centre
+  // 0.625, 2.15, 2.15; riser top 1.60). Camera front-LEFT at ~2.4 m, fov
+  // 30 so the chair nearly fills the frame and the 1.25 m-pitch neighbours
+  // fall outside it. Two rejects before this: one behind the back edge
+  // (back panel filled the frame), one at 3 m (neighbours crowded).
+  chair:  { pos: [-1.13, 3.02, 0.46], target: [0.625, 2.15, 2.15], fov: 32 },
+  back:   { pos: [0, 3.4, 9.6], target: [0, 2.4, -6], fov: 55 }, // over the last row, the whole house
+  // From the screen looking out at the house (the pane's "From screen"
+  // button; added AFTER the six so the keys 1…6 order is untouched). High
+  // at the screen's top corner, looking down the terraces to the last row.
+  fromScreen: { pos: [0, 5.6, -10.2], target: [0, 1.6, 6.5], fov: 52 },
 };
 export const look = { time: 'night' }; // dark base; context() sets the room's own look
-export const choices = undefined; // step 5: the choose-your-recliner tree
-export const product = undefined; // step 5+: the store panel data
+export function choices(subject) {
+  // Per-seat picking: one level of 80 seats, no sections. Seats live in ONE
+  // InstancedMesh, so every target is { mesh, ids: [instance] } — choice.js's
+  // cinema copy picks by nearest instance. Clicking a seat flies the camera
+  // to the seated eye pose behind it; no card, no panel (this is a cinema
+  // page, not a product configurator).
+  const seats = subject.parts.seats;
+  const LETTER = 'ABCDEFGH'; // rows front → back
+  const idx = (r, c) => r * COLS + c;
+
+  // seated eye: a head's height above the platform, a hand's width behind
+  // the headrest — the view over your own seat, at the screen
+  const seatShot = (r, c) => {
+    const x = (c - (COLS - 1) / 2) * COL_PITCH;
+    return {
+      pos: [x, rowTopH(r) + 1.05, rowFrontZ(r) + ROW_PITCH / 2 + 0.42],
+      target: [x * 0.3, SCREEN_CY, -ROOM_D / 2 + 0.15],
+      fov: 50,
+    };
+  };
+
+  const items = [];
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+    items.push({
+      name: `Seat ${LETTER[r]}${c + 1}`,
+      details: 'Cinema seat',
+      targets: [{ mesh: seats, ids: [idx(r, c)] }],
+      shot: () => seatShot(r, c),
+    });
+  }
+
+  return {
+    name: 'Cinema 1',
+    levels: ['seat'],
+    start: shots.hero,
+    items,
+  };
+}
+
+export const product = undefined; // no store panel: this sells seats, not products
+
 
 // The room's own set (scene.js calls this after the look preset): kill the
 // outdoor sky and ground for the interior, then light the house the way a
