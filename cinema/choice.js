@@ -138,9 +138,10 @@ export function makeChoice({ camera, renderer, tree, flight }) {
   let hovered = null;
   let chosen = null;
   // cinema copy: the picked seat. A click SELECTS it — the orange tint
-  // stays through flights, panning and orbiting until it is confirmed
-  // (Confirm in the look pane). distinct from `hovered`, which follows
-  // the mouse and turns off when it leaves
+  // stays through flights, panning and orbiting until Confirm (in the look
+  // pane) CLEARS it, tint included. distinct from `hovered`, which follows
+  // the mouse and turns off when it leaves; the hover card never follows
+  // a click
   let selected = null;
   let seatConfirmed = false;
   let finalItem = null; // the part the final card is open on, null when closed
@@ -155,15 +156,34 @@ export function makeChoice({ camera, renderer, tree, flight }) {
   // nearest the mouse on screen, within 14 px ----
   const pickMeshes = () => [...new Set(owners.filter(o => o.level === level).map(o => o.mesh))];
 
+  // Geometry glued to the lens — the seated pose sits ~4 cm behind your own
+  // headrest, so ANY ray clips its top within 6 cm and hijacks every pick
+  // near the middle of the screen — a sticky tooltip's newest source. A
+  // point closer than an arm's reach is not something you can honestly aim
+  // at: ignore it (the same honesty rule the behind-camera guard below
+  // applies to the fallback).
+  const NEAR_PICK = 0.25;
+  const firstPickable = hits => hits.find(h => h.distance >= NEAR_PICK) || null;
+
   const nearestInstanceItem = (x, y) => {
     let best = null, bd = 14;
     const v = new THREE.Vector3();
+    // a seat BEHIND the camera projects to a flipped on-screen position: in
+    // the seated pose your own seat sits right behind you, and its base
+    // "projected" near the middle of the screen hijacked the hover — the
+    // card stuck to the cursor showing the selected seat forever. Only
+    // count instance points actually in front of the lens.
+    const fwd = camera.getWorldDirection(new THREE.Vector3());
+    const camPos = camera.position;
+    const toCam = new THREE.Vector3();
     for (const o of owners) {
       if (o.level !== level || !o.target.ids) continue;
       for (const id of o.target.ids) {
         o.mesh.getMatrixAt(id, M);
         v.setFromMatrixPosition(M);
         o.mesh.localToWorld(v);
+        toCam.copy(v).sub(camPos);
+        if (toCam.dot(fwd) <= 0.05) continue; // behind (or on the lens): no honest projection
         v.project(camera);
         const s = toPx(v);
         const d = Math.hypot(s.x - x, s.y - y);
@@ -176,7 +196,8 @@ export function makeChoice({ camera, renderer, tree, flight }) {
   const updateHover = () => {
     ray.setFromCamera(ndc, camera);
     const hits = ray.intersectObjects(pickMeshes(), false);
-    let next = hits.length ? itemOfHit(hits[0]) : null;
+    const hit = firstPickable(hits);
+    let next = hit ? itemOfHit(hit) : null;
     if (!next) next = nearestInstanceItem(mx, my);
 
     const lit = i => i && !i.taken && !i.chosenOption; // a chosen finish shows its own colour
@@ -188,8 +209,12 @@ export function makeChoice({ camera, renderer, tree, flight }) {
       if (lit(hovered)) setEmissive(hovered, true);
     }
     // hover card (user feedback): the seat's name and its row/seat details
-    // follow the cursor; hidden when nothing pickable is under the mouse
-    if (hovered && !hovered.taken) {
+    // follow the cursor — but only while the pointer is truly over the 3D
+    // (never over the pane) and only for a seat that is not the current
+    // selection: the selected seat is already tinted and carries the
+    // Confirm button, and in the seated pose your own seat's headrest sits
+    // right under the cursor — its card must never stick there
+    if (hovered && !hovered.taken && hovered !== selected && over3D) {
       card.innerHTML = `<b>${hovered.name}</b>` +
         (hovered.details ? `<span>${hovered.details}</span>` : '');
       card.hidden = false;
@@ -212,6 +237,10 @@ export function makeChoice({ camera, renderer, tree, flight }) {
   // press that moves more than a few pixels is an orbit and never a pick;
   // hover freezes while the button is held and refreshes once on release
   let downX = 0, downY = 0, dragging = false;
+  // the pointer is over the 3D: set by canvas mousemove, cleared when it
+  // leaves the canvas or presses on interface — a flight landing must never
+  // re-show the card at a stale position while the pointer rests on the pane
+  let over3D = false;
   const track = (x, y) => {
     mx = mouse.x = x;
     my = mouse.y = y;
@@ -228,14 +257,15 @@ export function makeChoice({ camera, renderer, tree, flight }) {
 
   canvas.addEventListener('mousemove', ev => {
     track(ev.clientX, ev.clientY);
+    over3D = true;
     if (!dragging) updateHover();
   });
 
   // the hover card must not go stale: it hides the moment the mouse leaves
   // the 3D (onto the pane, the title, …) or a press starts on interface —
   // whatever is under the cursor there is not a seat
-  canvas.addEventListener('mouseleave', () => { card.hidden = true; });
-  addEventListener('pointerdown', ev => { if (ev.target !== canvas) card.hidden = true; }, true);
+  canvas.addEventListener('mouseleave', () => { over3D = false; card.hidden = true; });
+  addEventListener('pointerdown', ev => { if (ev.target !== canvas) { over3D = false; card.hidden = true; } }, true);
 
   // ---- a click flies (flight.js) to the item's shot, or frames the item
   // from where you look now, and opens its children; on the last level it
@@ -333,6 +363,10 @@ export function makeChoice({ camera, renderer, tree, flight }) {
     // the card is open on is ignored: the picks there are its options, and
     // a stray click must not wipe a chosen finish
     if (!fin.hidden && hovered === finalItem) return;
+    // the pick takes over from the tooltip: the card must never follow the
+    // cursor after a click (it used to stick to the selected seat through
+    // the seated flight and every drag after it)
+    card.hidden = true;
     // cinema copy: a click SELECTS the seat (user feedback) — it keeps its
     // orange tint until it is confirmed, through flights and free drags.
     // Picking a different seat moves the selection and re-opens confirmation
@@ -394,11 +428,13 @@ export function makeChoice({ camera, renderer, tree, flight }) {
   count(tree.items);
 
   // ---- cinema copy: confirming the selection. The Confirm button lives in
-  // the look pane (scene.js wires them); pressing it marks the selected seat
-  // confirmed — the orange tint stays, that seat is yours. Picking another
-  // seat starts a fresh, unconfirmed selection ----
+  // the look pane (scene.js wires them); pressing it CLEARS the pick — the
+  // orange tint goes away with it, the button hides, and the page is ready
+  // for the next choice. Picking a seat starts a fresh, unconfirmed selection
   const confirmSelection = () => {
     if (!selected || seatConfirmed) return;
+    setEmissive(selected, false);
+    selected = null;
     seatConfirmed = true;
     emit();
   };
@@ -417,7 +453,8 @@ export function makeChoice({ camera, renderer, tree, flight }) {
     const v = new THREE.Vector2(n.x, n.y);
     ray.setFromCamera(v, camera);
     const hits = ray.intersectObjects(pickMeshes(), false);
-    let item = hits.length ? itemOfHit(hits[0]) : null;
+    const hit = firstPickable(hits);
+    let item = hit ? itemOfHit(hit) : null;
     if (!item) item = nearestInstanceItem(x, y);
     return item;
   };

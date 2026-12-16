@@ -227,8 +227,9 @@ if (!real) window.lookCtl = makeLook({ camera, controls, clock, flight, home: sh
 
 // the confirm button (user feedback): while a selected seat awaits
 // confirmation, the look pane shows "Confirm …" above Re-centre; pressing
-// it confirms the seat — the orange tint stays, that seat is yours. The
-// pane stays subject-free: choice.js owns the selection, scene.js bridges
+// it CLEARS the selection — the tint goes away and the button hides, ready
+// for the next pick. The pane stays subject-free: choice.js owns the
+// selection, scene.js bridges
 if (choice && window.lookCtl) {
   const look = window.lookCtl;
   const syncConfirm = () => {

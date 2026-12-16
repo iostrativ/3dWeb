@@ -34,8 +34,14 @@ export function makeTour({ clock, choice, tree, flight }) {
     for (const t of ['mousedown', 'mouseup', 'click'])
       canvas.dispatchEvent(new MouseEvent(t, { clientX: x, clientY: y, bubbles: true }));
   };
-  // …and on the interface buttons for the pane
+  // …and on the interface buttons for the pane. A real press starts with
+  // pointerdown, and the choice hides the hover card on any pointerdown
+  // that lands on the interface — without it a synthetic pane press could
+  // leave the last seat's card stuck under the drawn cursor. pointerId 7
+  // is the tour's synthetic id everywhere (turnHead too); 1 is left for
+  // real drags OrbitControls captures.
   const clickEl = el => {
+    el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 7, isPrimary: true }));
     el.dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
     el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
     el.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));

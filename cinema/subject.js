@@ -79,7 +79,7 @@ export function choices(subject) {
   for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
     items.push({
       name: `Seat ${LETTER[r]}${c + 1}`,
-      details: `Row ${LETTER[r]} · Seat ${c + 1} of ${COLS} · James recliner`,
+      details: `Row ${LETTER[r]} · Seat ${c + 1} of ${COLS}`,
       targets: [{ mesh: seats, ids: [idx(r, c)] }],
       shot: () => seatShot(r, c),
     });
