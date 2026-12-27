@@ -336,9 +336,15 @@ material files were tracked with `git add -f` as commit `6608e8f`, and
 `.gitignore` itself is unchanged. Everything else stays local: the rest of
 `docs/` (screenshots, chat archives, recovered transcripts),
 `cinema/docs/step-log.md`, `refs/`, `cinema/refs/`, `clips/`, `stills/`,
-`*.mp4`, `gemini.key`. **Commit only — not pushed:** the user said
-"commit", not "push", so local `main` sits ahead of `origin/main` until
-they say the word.
+`*.mp4`, `gemini.key`.
+
+Committed on the user's word at 22:16 +05:00. At **2026-12-27 22:17:56
++05:00** the user confirmed the push and re-declared the one formerly
+forbidden file: *"yes, this is the course.md that i forbid about before,
+but now i want to push it too"* — an explicit revocation of the ignore's
+"never push" note for `course.md` specifically. Both commits (`6608e8f`
+and the progress update carrying this note) were pushed to
+`origin/main`; the branch is level with the remote.
 
 ## Environment / commands
 
