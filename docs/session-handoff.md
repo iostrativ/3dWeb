@@ -332,8 +332,9 @@ the "nothing from docs / `course.md` ever pushed" rule:
 - `docs/session-handoff.md` — this file
 
 All were git-ignored (`docs/` and `course.md` in `.gitignore`); the twelve
-material files were tracked with `git add -f` as commit `6608e8f`, and
-`.gitignore` itself is unchanged. Everything else stays local: the rest of
+material files were tracked with `git add -f` as commit `6608e8f`;
+`.gitignore` was untouched at that commit and cleaned minutes later (see
+the follow-up below). Everything else stays local: the rest of
 `docs/` (screenshots, chat archives, recovered transcripts),
 `cinema/docs/step-log.md`, `refs/`, `cinema/refs/`, `clips/`, `stills/`,
 `*.mp4`, `gemini.key`.
@@ -346,6 +347,14 @@ but now i want to push it too"* — an explicit revocation of the ignore's
 and the progress update carrying this note) were pushed to
 `origin/main`; the branch is level with the remote.
 
+Follow-up the same evening (**2026-12-27 22:33 +05:00**, on the user's
+ok): the stale `.gitignore` entries were cleaned — the `course.md` line
+and its now-revoked "never push" comment removed (the file is tracked, so
+the line was moot), and the `docs/` comment revised to record the
+committed set. Every ignore rule itself is untouched: `docs/` still hides
+anything newer added there, and `refs/`, `cinema/refs/`, `clips/`,
+`stills/`, `*.mp4`, `gemini.key` are as before.
+
 ## Environment / commands
 
 - Dev server: `node serve.mjs 8000` — **not** `python -m http.server` (no HTTP
@@ -357,6 +366,8 @@ and the progress update carrying this note) were pushed to
   `cinema/docs/`, `refs/`, `cinema/refs/`, `gemini.key`, `*.mp4`, `clips/`,
   `stills/`. **Exception (2026-12-27, user's order):**
   `docs/3d-ai-mastery.pdf`, `docs/lesson-01..09.md`, `docs/playbook.md`,
-  `docs/session-handoff.md` and root `course.md` are tracked (force-added
-  past `.gitignore`, which is unchanged).
+  `docs/session-handoff.md` and root `course.md` are tracked (the docs
+  files force-added past the `docs/` ignore, which still covers everything
+  else in `docs/`; the `course.md` ignore line was removed 2026-12-27 —
+  the file is tracked).
 - Node 24, ffmpeg 8.1.2, Chrome at the standard Windows path.

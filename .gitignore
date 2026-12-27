@@ -1,13 +1,13 @@
 # --- source stays, binaries and copyrighted material don't ---
 
-# nothing from docs for now: no progress, screenshots or PDFs pushed
+# most of docs/ stays local: screenshots, chat archives, transcripts.
+# exception (2026-12-27, user's explicit order): the course-material set
+# (3d-ai-mastery.pdf, lessons 01-09, playbook.md, session-handoff.md) is
+# tracked; the rule still hides anything newer added to docs/
 docs/
 
 # reference photos and the assembly sheet are IKEA's, and big binaries
 refs/
-
-# extracted copy of the paid course PDF — local use only, never push
-course.md
 
 # machine / editor junk, in case anything gets installed later
 node_modules/
