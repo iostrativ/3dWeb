@@ -1287,12 +1287,11 @@ on explicit order). The GLB is git-ignored (`*.glb`) — never commit the
 > - Honest gaps: no plate lettering; square pocket corners; generated
 >   revolve surface (smooth, not sculpted); trapezoid deletion
 >   irreversible without undoing surgery. Part C/E/F/G lists stand.
->   UNCOMMITTED with Parts E + F + G, pending the user's word.
 
-**Housekeeping:** HEAD `a635c3f` (pushed — the GLB pivot, Parts B/C/D; the
-GLB itself stays git-ignored). UNCOMMITTED on top: Parts E + F + G + H
-(`vehicle/glb.js`, `vehicle/probe-glb.mjs`, this handoff). Pre-existing
-and staying out of commits: `cinema/subject.js` modified, `cinema/pitch.mjs`
+**Housekeeping:** HEAD `cbd4d82` (pushed — Parts E/F/G/H, 2026-12-31, on
+top of `a635c3f` the GLB pivot, Parts B/C/D; the GLB itself stays
+git-ignored). All Parts A–H work is now committed. Pre-existing and
+staying out of commits: `cinema/subject.js` modified, `cinema/pitch.mjs`
 untracked. `docs/` edits local (this file + the plan doc are the
 exceptions — handoff is tracked, force-added; the plan doc is inside
 ignored `docs/`). `cinema/pitch.mp4` approved — never touch. Dev server
