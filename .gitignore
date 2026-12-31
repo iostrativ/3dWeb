@@ -9,6 +9,11 @@ docs/
 # reference photos and the assembly sheet are IKEA's, and big binaries
 refs/
 
+# the licensed Tank 500 GLB (236 MB third-party binary, CC-BY-4.0 Sketchfab):
+# local-only like refs/ — never commit; attribution lives on the page
+*.glb
+vehicle/assets/
+
 # machine / editor junk, in case anything gets installed later
 node_modules/
 *.log

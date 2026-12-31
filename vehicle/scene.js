@@ -1,0 +1,251 @@
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { loadTank, treeFor, look as subjectLook, shots } from './glb.js';
+import { context } from './studio.js';
+import { makeClock, makeFlight, shotPos, fitShot, rec } from './flight.js';
+import { makeChoice } from './choice.js';
+import { makeTour } from './tour.js';
+import { makeEntry } from './entry.js';
+import { makeLook } from './look.js';
+
+// Real metres everywhere: 1 unit = 1 metre.
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.1; // R2: the studio cove reads brighter than the old grey
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const SKY = new THREE.Color('#8fbde4');
+scene.background = SKY;
+scene.fog = new THREE.Fog(SKY, 30, 500);
+
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 5000);
+camera.position.set(2.6, 1.7, 3.2);
+
+// Sun
+const sun = new THREE.DirectionalLight('#fff6e8', 2.4);
+sun.position.set(4, 6, -4);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+scene.add(sun);
+
+// Sky and ground light
+const hemi = new THREE.HemisphereLight('#cfe4ff', '#8a8478', 0.9);
+scene.add(hemi);
+
+// Flat ground, 4 km wide (Lesson 01)
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(4000, 4000),
+  new THREE.MeshStandardMaterial({ color: '#a3a099', roughness: 0.95, metalness: 0 })
+);
+ground.rotation.x = -Math.PI / 2;
+ground.position.y = -0.1; // room-scale subjects bring their own floor at y = 0; never Z-fight with it
+ground.receiveShadow = true;
+scene.add(ground);
+
+// ---------- the subject: the licensed Tank 500 GLB (Part D) ----------
+// The hand-built subject.js is unwired (kept on disk as history). The GLB
+// loads, normalises itself to the published measures and seats on the cove
+// floor (glb.js). It is 225 MB + ~6.6M tris, so the load is awaited before
+// the first frame — probes and the recorder poll for readiness, never sleep.
+let tank;
+try {
+  tank = await loadTank('assets/tank_500_great_wall_motors.glb');
+} catch (err) {
+  console.error('tank load failed:', err);
+  throw err;
+}
+scene.add(tank.root);
+
+// bounding box for framing, near/far and the shadow box (glb.js already
+// measured it; the centre comes from the seated world box)
+const size = tank.size;
+const centre = new THREE.Box3().setFromObject(tank.root).getCenter(new THREE.Vector3());
+const R = size.length() / 2;
+const dist = R / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2)) * 1.1;
+
+// ---------- look: one preset per time of day ----------
+const LOOKS = {
+  studio: { sky: '#d9d6d0', ground: '#cfcac2', sun: '#fff4e6', sunI: 2.3, hemi: 0.85, dir: [0.5, 1, 0.7], env: 1 },
+  day:    { sky: '#b9cde0', ground: '#a8a59c', sun: '#fff2df', sunI: 2.4, hemi: 0.45, dir: [0.6, 1, 0.4], env: 0.45 },
+  golden: { sky: '#e8b98a', ground: '#8f7f66', sun: '#ffb46b', sunI: 2.6, hemi: 0.5, dir: [1, 0.35, 0.3], env: 0.6 },
+  night:  { sky: '#0b1530', ground: '#1f2a1a', sun: '#9fb6ff', sunI: 0.5, hemi: 0.35, dir: [-0.5, 1, 0.3], env: 0.25 },
+};
+const look = LOOKS[subjectLook?.time ?? 'day'];
+
+scene.background = new THREE.Color(look.sky);
+scene.fog.color.set(look.sky);
+ground.material.color.set(look.ground);
+sun.color.set(look.sun);
+sun.intensity = look.sunI;
+hemi.intensity = look.hemi;
+
+// reflections from RoomEnvironment through a PMREMGenerator
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture;
+// three.js 0.160 has no scene.environmentIntensity: envMapIntensity per material
+scene.traverse(o => {
+  if (o.material) [].concat(o.material).forEach(m => {
+    // R2: materials tagged userData.envTuned carry their own envMapIntensity
+    // (paint/chrome/glass need per-surface values); presets only set the rest
+    if (!m.userData.envTuned) m.envMapIntensity = look.env;
+  });
+});
+
+// sun follows the preset direction; its distance and the shadow box fit the
+// subject's OWN scale — 1.5 m suits a hand-sized product, a 16 × 22 m room
+// needs the sun outside its bounding sphere (step 1's engine note, fixed
+// generically here: every subject gets a shadow box that contains it)
+const half = Math.max(size.x, size.y, size.z) / 2 + 0.15;
+const sunDist = Math.max(1.5, R + half + 1);
+sun.position.copy(centre).addScaledVector(new THREE.Vector3(...look.dir).normalize(), sunDist);
+sun.target.position.copy(centre);
+scene.add(sun.target);
+sun.shadow.camera.left = -half;
+sun.shadow.camera.right = half;
+sun.shadow.camera.top = half;
+sun.shadow.camera.bottom = -half;
+sun.shadow.camera.near = Math.max(0.3, sunDist - R - 1);
+sun.shadow.camera.far = sunDist + R + 1;
+sun.shadow.camera.updateProjectionMatrix();
+sun.shadow.normalBias = 0.02; // R2: no acne on the curved/physical surfaces
+
+// ---------- context, shots and the cameras ----------
+ground.position.y = -0.1; // never shows through the backdrop
+context(scene);           // the studio cove (studio.js): cyclorama, glossy floor, contact shadow, window lights
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+// free move-and-drag, deliberately calm (user feedback: "still fast"):
+// rotation, pan and zoom all slowed to a walk. The look pad's own head-turn
+// rate in look.js is a separate dial and stays as it is ("that speed is okay")
+controls.rotateSpeed = 0.4;
+controls.panSpeed = 0.6;
+controls.zoomSpeed = 0.6;
+// No maxPolarAngle: it moves shots that look upwards. Clamp the height instead.
+
+camera.near = dist / 200;
+camera.far = dist * 50;
+
+const clock = makeClock();
+
+const params = new URLSearchParams(location.search);
+
+const flight = makeFlight(camera, controls, clock);
+
+// the viewer's choice (Part D): glb.js exports treeFor() — exterior-only
+// (the interior axis is on hold); the page opens on the tree's start shot
+// and the swatch bar reads the tree. OrbitControls stays on — drag orbits,
+// the swatches are the only picker. ?free=1 turns the choice off for a
+// plain look-around
+const free = params.get('free') === '1';
+const tree = !free ? treeFor(tank) : null;
+let choice = null;
+if (tree) {
+  choice = makeChoice({ tree, flight });
+  window.choice = choice;
+  console.log(`viewer ready: ${tree.items.map(i => `${i.group} (${i.options.length} finishes)`).join(', ')}`);
+}
+
+const shotNames = Object.keys(shots ?? {});
+console.log('shots: ' + shotNames.join(', '));
+
+// ?shot=name opens on that shot; otherwise the choice's start, then the hero shot
+const openShot = (params.get('shot') && shots[params.get('shot')]) ? shots[params.get('shot')] : (tree?.start ?? shots?.hero);
+if (openShot) {
+  camera.fov = openShot.fov;
+  camera.position.copy(shotPos(fitShot(openShot, camera.aspect)));
+  controls.target.set(...openShot.target);
+}
+camera.updateProjectionMatrix();
+
+// the front door (entry.js): the cinematic glide-in on a plain load. It
+// plays only when nothing else owns the camera — not in ?rec=1 (the
+// recorder steps frames), not in ?auto=1 (the tour flies), not in
+// ?clean=1 (the interface-free capture mode), not on a ?shot= deep link.
+const entry = openShot && !rec && params.get('auto') !== '1' && params.get('clean') !== '1' && !params.get('shot')
+  ? makeEntry({ camera, controls, flight, shot: openShot })
+  : null;
+
+// the scene and camera for console poking: raycast, inspect lights, debug
+window.scene = scene;
+window.camera = camera;
+window.controls = controls;
+window.THREE = THREE;
+window.tank = tank; // the GLB handle (paint material, meshes) — probes read it
+
+// the keys 1, 2, 3… fly through the shots in order; window.fly('name') from the console
+window.fly = name => {
+  const s = shots?.[name];
+  if (!s) { console.log('no shot named ' + name); return Promise.resolve(); }
+  return flight.to(s);
+};
+addEventListener('keydown', ev => {
+  const n = parseInt(ev.key, 10);
+  if (n >= 1 && n <= shotNames.length) window.fly(shotNames[n - 1]);
+});
+
+// ?clean=1 hides the interface for clean frames: opacity 0, never display:none,
+// so the auto tour of Lesson 06 can still press the buttons
+if (params.get('clean') === '1') document.body.classList.add('clean');
+
+// ?auto=1: the Lesson 06 auto tour plays the whole choice by itself
+let tour = null;
+if (tree && params.get('auto') === '1') {
+  tour = makeTour({ clock, choice, tree, flight, shots });
+  window.tour = tour;
+  tour.start();
+}
+
+// fog fades the ground into the sky inside the far plane
+scene.fog.near = Math.max(dist * 2, 2);
+scene.fog.far = camera.far * 0.95;
+
+// the look-around pane: drag the pad to pan the view 360° from where you
+// stand — free move-and-drag on top of the orbit. The render loop hands
+// the camera to it while it holds. home = the room's focal point (the
+// screen shot's target), so Re-centre faces the screen.
+window.lookCtl = makeLook({ camera, controls, clock, flight, home: shots?.screen?.target, openShot, stageShot: shots?.fromScreen });
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+// sizes, compared with subject.md (the GLB's own log lines are in glb.js)
+console.log(`subject ready: ${tree?.name ?? 'Tank 500 HEV'}, ${size.x.toFixed(3)} x ${size.y.toFixed(3)} x ${size.z.toFixed(3)} m (W x H x D)`);
+
+// the render loop is one frame() function: with ?rec=1 there is no
+// animation loop, one frame is drawn at load and window.step(n) draws n
+// frames; otherwise renderer.setAnimationLoop runs it
+let announced = false;
+function frame() {
+  if (tour) tour.update(); // the drawn cursor glides on the same clock
+  flight.update();
+  window.lookCtl?.frame(); // the look pane pans the view (position never moves)
+  if (!flight.busy() && !window.lookCtl?.hold()) controls.update();
+  if (camera.position.y < 0.3) camera.position.y = 0.3; // never under the ground
+  renderer.render(scene, camera);
+  if (!announced) { announced = true; window.sceneReady = true; console.log('scene ready'); }
+}
+const start = () => {
+  if (rec) {
+    frame(); // one frame at load
+    window.step = (n = 1) => {
+      for (let i = 0; i < n; i++) { clock.tick(1 / 24); frame(); }
+    };
+  } else {
+    if (entry) entry.play(); // the glide-in owns the camera from the first frame
+    renderer.setAnimationLoop(frame);
+  }
+};
+start();

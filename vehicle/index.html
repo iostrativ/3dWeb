@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GWM Tank 500 HEV · 3D Viewer</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">
+  { "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
+  </script>
+</head>
+<body>
+  <!-- the front door (entry.js): the hint that leaves on the first touch.
+       No title text: the vehicle speaks for itself. Never takes the mouse. -->
+  <div id="entry" aria-hidden="true">
+    <div class="entry-hint">Drag to explore · scroll to zoom</div>
+  </div>
+  <!-- attribution (CC-BY-4.0 — REQUIRED, never remove): the 3D model is a
+       licensed third-party Sketchfab asset (dossier: plan doc §8). The
+       credit rides on the page at ALL times — clean mode and recordings
+       included: it is a licence condition, not interface chrome. -->
+  <div id="credit">
+    <a href="https://sketchfab.com/3d-models/tank-500-great-wall-motors-a1eb44302870472db31cacb2c1d9dd01" target="_blank" rel="noopener">TANK 500 (Great Wall Motors)</a>
+    3D model by
+    <a href="https://sketchfab.com/panderlaike_design" target="_blank" rel="noopener">panderlaike_design</a>
+    ·
+    <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>
+    · Sketchfab
+  </div>
+  <script type="module" src="scene.js"></script>
+</body>
+</html>

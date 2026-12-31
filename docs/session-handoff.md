@@ -1,5 +1,9 @@
 # Session handoff — 2026-12-15 (recovered context from the previous chats)
 
+> **2026-12-30:** the active work plan now lives in **`docs/vehicle-rebuild-plan.md`**
+> (Tank 500 → iCAUR-style 3D viewer: REA findings, Part A/B/C, constraints,
+> current state). This file keeps the older R1–R7 history below.
+
 ## Why this file exists
 
 **Chat 1** ("Project status", `ses_d8fb1836…`, Dec 13 → Dec 15 ~15:00) died
@@ -354,6 +358,801 @@ the line was moot), and the `docs/` comment revised to record the
 committed set. Every ignore rule itself is untouched: `docs/` still hides
 anything newer added there, and `refs/`, `cinema/refs/`, `clips/`,
 `stills/`, `*.mp4`, `gemini.key` are as before.
+
+## Work state — Vehicle (GWM Tank 500): Lesson 12, step 0 in flight (2026-12-29 22:39 +05:00)
+
+### What happened
+
+- After the cinema + pitch video landed, the user asked what the course teaches
+  next. Parts 1–2 (Lessons 01–09, the lamp) are done; Part 3 (10–14: buildings /
+  interiors / vehicles / places / the checklist) is what remains. The user chose
+  **vehicles (Lesson 12)** as the next build.
+- **Subject pivot:** first scoped to the iCAUR V27 (icaurglobal.com), which the
+  user dropped — *"the icaur already has the 360 panoramic viewer"* — and
+  switched to the **GWM Tank 500 HEV**, gwm-pakistan.com/models/tank-500. Note:
+  the Tank 500 page *also* has a 360° view, but it is a static **8-angle**
+  turntable ("Loading 0/8 views…"), not a live model; flagged to the user, who
+  said proceed ("just do what is best").
+- The GWM Pakistan page is a **Vite/React SPA** (≈1 KB shell, client-rendered);
+  a plain fetch returns nothing. Content was scraped with a **headless-Chrome CDP
+  probe** (`%TEMP%\opencode\tank500-probe.mjs` → `tank500-data.json` + a
+  screenshot). The iCAUR global site, by contrast, was server-rendered.
+
+### Decisions made (user delegated: "just do what is best")
+
+- **Gesture:** "choose your colour" (Onyx Black / Ivory White, live repaint) as
+  the headline; the reward path underneath = enter the cabin → choose your seat →
+  confirm a **build sheet** (the Tank's boarding-pass equivalent). Mirrors the
+  Lesson 12 plane's class→seat flow.
+- **Staging:** clean studio cove for the interactive page; desert at golden hour
+  for the hero / pitch video.
+- **Price:** show the published Pakistan price (from PKR 20,500,000 ex-factory).
+
+### Published spec (GWM brochures — MY / TH / SA / AU / NZ, all consistent)
+
+- Dimensions **5078 × 1934 × 1905 mm**, wheelbase **2850**, track 1635/1635,
+  ground clearance **224 mm**, wading **800 mm**, approach/ramp/departure
+  **30° / 22.5° / 24°**, fuel **75 L**, **7 seats (2+3+2)**, luggage 795 L
+  (→1489 L folded).
+- Powertrain: 2.0L I4 turbo hybrid (VGT, direct injection), 1998 cc; petrol
+  180 kW (244 PS) @5500–6000 + 380 Nm @1700–4000; motor 78 kW (106 PS) + 268 Nm;
+  **combined 255 kW (346 PS) / 648 Nm**; **9HAT** 9-speed hybrid auto; 0–100
+  ≈7.9–8.3 s.
+- Drivetrain: **Hi-4T 4×4 with diff locks**; modes 2H/4H/4L + Snow/Mud/Sand/Rock/
+  Expert (the Pakistan page lists Sport/Snow/Sand).
+- Pakistan-page features: bold chrome-bar grille with centred Tank badge,
+  rectangular LED headlights, flared fenders, powered electric side steps, roof
+  rails, rear full-size spare, panoramic sunroof, Comfort-Tek leather, front
+  massage + ventilated/memory seats, 12.3" cluster + infotainment, Infinity/DTS
+  sound, ADAS, downhill assist, off-road cruise, RCTA, 360° camera. Wheels: the
+  Pakistan page says **18-inch**, the global brochures say **20-inch 265/50 R20**
+  — confirm per trim when building.
+- Colours (Pakistan): exterior **Onyx Black, Ivory White**; interior **Beige with
+  Blue, Pure Black**. Variants: **HEV** and **PHEV**.
+
+### Reference set — downloaded to `vehicle/refs/tank500/` (git-ignored)
+
+Fetched straight from CloudFront (`djphncgl0uau7.cloudfront.net`), Google
+Storage (`havalimages`) and S3 (`haval-website`) — **fetch capability proven**
+(no auth, no geo-block, images up to 15 MB):
+
+- `hero.jpeg` (548 KB, front ¾ Onyx Black), `exterior.png` (1.08 MB, front ¾),
+  `rear.png` (799 KB, rear + spare), `designed.jpg` (15.1 MB beauty shot — first
+  batch was killed mid-transfer leaving a 10.1 MB truncation; re-pulled clean).
+- `interior.webp`, `seats.webp`, `infotainment.webp`, `sound.webp`,
+  `driving.webp` — the `%2520`-encoded CloudFront URLs work as-is.
+- `tank-logo.png` (wordmark).
+
+### Not done (rest of step 0, then step 1)
+
+- **360° turntable frames** (the 8 views): not captured yet — the probe caught
+  "Loading 0/8"; a re-run must wait for 8/8 and extract the frame URLs. Bonus
+  reference, not a blocker (the static set is enough to begin).
+- **`vehicle/subject.md`**: not written yet (every number above is ready for it).
+- **Engine scaffold**: `vehicle/` currently holds only the ignored `refs/`. Plan
+  is to copy the generic engine from `cinema/` (index.html, scene.js, choice.js,
+  flight.js, tour.js, entry.js, panel.js, style.css, check.mjs, record.mjs) plus
+  a new subject.js/subject.md, and drop/adapt the cinema-specific look.js,
+  real.js, pitch.mjs for now. Then step 1 = the exterior shell.
+
+### Housekeeping / environment
+
+- **Nothing committed.** HEAD is still `2fa0e33`. `vehicle/` is untracked (only
+  the ignored `refs/` inside it). `cinema/subject.js` remains modified-uncommitted
+  and `cinema/pitch.mjs` untracked from the cinema round — untouched this session.
+- Dev server `node serve.mjs 8000` is up in the background (HTTP 200 on
+  `/cinema/`); `/vehicle/` will serve once an index.html exists.
+- Standing rules unchanged: no commit/push without an explicit order; `refs/`,
+  `*.mp4` and everything else in `docs/` (bar the committed course set) stay local.
+
+## Work state — Vehicle: Part 1 (foundation) COMPLETE (2026-12-29 22:53 +05:00)
+
+### The part plan (user: "divide into parts and report back after every part")
+
+The Tank 500 build is divided into six parts; each ends with a report to the
+user before the next begins.
+
+- **Part 1 — Foundation** (DONE): `vehicle/subject.md` spec, engine scaffold
+  copied from `cinema/`, placeholder massing at real measures, pipeline verified.
+- **Part 2 — Exterior shell**: the real Tank 500 body (chrome-bar grille + Tank
+  badge, rectangular LEDs, flared fenders, powered side steps, roof rails, rear
+  full-size spare, tinted glass, 20" wheels), Onyx Black + Ivory White materials,
+  studio cove. Resolves the 18"-vs-20" wheel conflict (default 20").
+- **Part 3 — The colour choice**: "choose your colour" gesture, hover-lighting +
+  live repaint of the `paintable` meshes, real-spec cards.
+- **Part 4 — Interior cabin**: enter the cabin, real-size interior (Comfort-Tek
+  seats, 12.3" screens, panoramic roof), Beige-blue / Pure-Black.
+- **Part 5 — Seat → build sheet**: choose your seat, confirm → build sheet (the
+  boarding-pass equivalent) with the PKR 20,500,000 price.
+- **Part 6 — Flights, auto tour + record**: camera keys, smoothstep flights,
+  `?auto=1` tour, `tour.mp4`; optional desert-golden-hour pitch.
+
+### What Part 1 produced (`vehicle/`, all untracked)
+
+- **Engine copied verbatim from `cinema/`** (the engine does not change per
+  subject — playbook §0): `scene.js`, `flight.js`, `choice.js`, `tour.js`,
+  `entry.js`, `look.js`, `real.js`, `panel.js`, `style.css`, `check.mjs`,
+  `record.mjs`. Only `check.mjs` / `record.mjs` were edited to repoint the
+  served path `/cinema/` → `/vehicle/`.
+- **New `vehicle/index.html`** (title "GWM Tank 500 HEV · Dominate Every
+  Terrain"; import map three@0.160; the `#entry` hint).
+- **New `vehicle/subject.md`** — the full spec: published dims with sources,
+  powertrain, colours, features, materials plan, ref list, ESTIMATEs, the
+  wheel-size conflict, critic-score table (empty until Part 2).
+- **New `vehicle/subject.js`** — a PART 1 PLACEHOLDER massing: lower body +
+  dark greenhouse + four wheel cylinders at the published measures
+  (5.078 × 1.934 × 1.905, WB 2.850, track 1.635), Onyx Black painted-metal
+  placeholder, `look = studio`, shots { hero, front, side, rear }. No grille /
+  lights / chrome / glass detail yet — that is Part 2.
+
+### Engine couplings discovered (matters for Parts 2–6)
+
+- `scene.js` named-imports `info, buildSubject, look, context, shots, choices`
+  from `subject.js` at **link time**, so `context` and `choices` must be
+  exported even while undefined (`export const context = undefined;` etc.);
+  scene.js guards each with `if` / `&&`. A missing export is a hard SyntaxError.
+- `cinema/tour.js` and `cinema/choice.js` are **cinema-modified** (single-level
+  seat-pick + look-pane confirm, no product card). They are inert without a
+  `choices()` tree, so Part 1 copies them safely; **Part 3 / Part 6 must
+  re-shape them** for the product flow (colour swatches + final card + build
+  sheet). The generic product-configurator behaviour lives in the repo-root
+  (lamp) `choice.js` / `tour.js` / `panel.js` if a cleaner base is wanted.
+- `look.js` (360° head-turn pane) and `real.js` (`?real=1` photo layer, cinema
+  clip manifest) are copied verbatim and inert; `real.js`'s manifest is cinema's
+  and must be replaced when the real layer is ever built. `panel.js` is copied
+  but **not imported** by scene.js (dead in cinema) — available for the Part 5
+  build sheet.
+- Headless-Chrome `--screenshot` **requires an explicit `--user-data-dir`** in
+  this environment (the default profile is locked by the running server's
+  Chrome); without it the PNG is never written.
+
+### Part 1 verification (all green)
+
+- `node vehicle/check.mjs` → `shots: hero, front, side, rear`;
+  `subject ready: GWM Tank 500 HEV, 1.934 x 1.880 x 5.078 m (W x H x D)`;
+  part sizes body 1.934×0.780×5.078, cabin 1.700×0.800×2.800, wheels
+  1.920×0.740×3.590; `scene ready`; **no page errors**. Width/length match the
+  published 1,934 / 5,078 mm exactly; height 1.880 vs 1.905 target (roof rails
+  arrive in Part 2).
+- Hero + side screenshots (`docs/vehicle-p1-hero.png`, `docs/vehicle-p1-side.png`,
+  git-ignored) show the Onyx-Black massing on the studio floor with soft
+  shadows — a recognisable placeholder, not yet a car.
+- Plain load (entry glide-in) and `?shot=` deep links both load clean.
+
+### Housekeeping / environment
+
+- **Nothing committed.** HEAD is still `2fa0e33`. `vehicle/` is untracked (the
+  `refs/` inside it stays git-ignored via the `refs/` rule). `cinema/subject.js`
+  remains modified-uncommitted and `cinema/pitch.mjs` untracked from the cinema
+  round — untouched. `docs/session-handoff.md` is the only tracked file touched
+  (this entry).
+- Dev server `node serve.mjs 8000` is up (serves the repo root; `/vehicle/`
+  resolves). Standing rules unchanged: no commit/push without an explicit
+  order; `refs/`, `*.mp4`, and everything newer in `docs/` stay local.
+- The 8-angle 360° turntable frames remain uncaptured (bonus reference, not a
+  blocker); the static ref set in `vehicle/refs/tank500/` is enough to build.
+
+## Work state — Vehicle: Part 2 (exterior shell) IN PROGRESS, paused (2026-12-29 23:10 +05:00) — SUPERSEDED by the completion entry below
+
+User said **stop** mid-build. The file was brought back to a clean, working
+state first (it had a transient SyntaxError from two duplicate `const`
+declarations during the refactor — fixed and verified before pausing). **Part 2
+is NOT complete**; this records exactly where it stands so the next session can
+resume without re-deriving anything.
+
+### What Part 2 has produced so far (all in `vehicle/subject.js`, uncommitted)
+
+- **The real shell, not a massing.** Replaced the Part 1 placeholder with the
+  Tank 500 body built from `refs/tank500/` (hero / exterior / rear):
+  - **Front:** chrome surround + 5 horizontal chrome bars, centred Tank badge
+    (chrome shield + dark centre), rectangular LED headlamps (dark housing +
+    emissive LED block + chrome brow), body-colour bumper + dark lower intake +
+    silver skid plate + fog lamps.
+  - **Rear:** full-size spare (rubber + body-colour cover + chrome ring +
+    "GWM TANK" badge strip) mounted ON the tailgate face, vertical LED tail
+    lamps + chrome surrounds, connecting chrome strip, rear bumper + silver
+    skid + dual chrome exhaust tips.
+  - **Sides:** flared fenders, powered side steps (silver board + dark
+    underside), chrome door handles, body-colour mirrors, tinted glasshouse,
+    body-colour roof + panoramic sunroof inset, brushed-silver roof rails.
+- **Wheels fixed (the big visual win).** They were solid black cylinders whose
+  flat faces hid the rims ("flat black discs"). Rebuilt as proper rings: open
+  tread band + two sidewall annuli + a recessed alloy barrel, face plate, 10
+  spokes and hub cap that read from the side. 20″ alloy / 265/50 R20
+  (rim ø 0.508, tyre ø 0.773) at the published track 1.635 (centre-to-centre),
+  outer faces inboard of the flares.
+- **Greenhouse widened** (cabW 1.72 → 1.84, near-flush with the body) and the
+  two protruding raked windscreen/rear-glass panes **removed** — they stuck out
+  past the body like fins on a boxy massing. The glasshouse volume IS the
+  glass, framed by the pillars + roof.
+- **Body re-laid-out lengthwise.** The body box now **ends at the tailgate face
+  (`REAR = -2.32`)** instead of running the full 5.078 m — previously the spare
+  / tailgate / lamps were *buried inside* the full-length body box (invisible).
+  The spare now mounts on the face and protrudes to the published tail
+  (`TAIL = -2.539`), so it is visible and the overall length is exact.
+- **Paint system ready for Part 3.** Every painted panel shares ONE material
+  instance (`mat.paint`, Onyx Black `#121316`, 0.38/0.30) and is tagged
+  `userData.paintable`. Chrome / glass / tyre / alloy / trim / plastic / head /
+  tail are separate and never repainted. Ivory White is the other choice.
+- **Studio cove `context()`.** Light cyclorama (curved backdrop) + soft glossy
+  floor + two cool fill points; sets subject `envMapIntensity = 0.5`. Exports
+  `context`; `choices` still `undefined` (Part 3).
+- **Dimensions now exact:** `check.mjs` reports
+  **`1.934 x 1.905 x 5.078 m (W x H x D)`** — the published measures, no page
+  errors. (Got there by pulling the hood / grille recess / chrome brow in from
+  overshooting the front by 1–2 cm.)
+
+### Helpers staged but NOT yet applied (next step)
+
+Two geometry helpers were added for the greenhouse **tumblehome** and are
+currently **unused** (harmless, no errors):
+- `taperedBox(wBot, wTop, h, d, m)` — a box whose top face is narrower in X
+  (linear taper in Y).
+- `leaningPillar(w, h, d, lean, m)` — a pillar sheared inward as it rises, to
+  follow the tumblehome.
+
+### What Part 2 still needs to finish (resume here)
+
+1. **Apply the tumblehome** — make the glasshouse a `taperedBox` (≈1.84 bottom
+   → ≈1.66 top) and the pillars `leaningPillar`s that follow it, roof + rails
+   narrowed to match. **This is the main remaining fix:** right now the
+   greenhouse is a uniform dark box, which is what still makes the side view
+   read "pickup / window-band" rather than Tank 500.
+2. **Taller tailgate + raised spare** — the spare currently sits low
+   (centre y = 0.78) on the lower body and pokes ~0.14 m above the beltline.
+   The real Tank's spare is centred high on a full-height tailgate. Add a
+   body-colour tailgate-upper panel (belt → roof) at the tail and raise the
+   spare to ≈ y 1.2.
+3. **Close the rear-deck gap** — the roof/glasshouse ends at z ≈ -1.90 but the
+   tailgate structure is at ≈ -2.3, leaving an open slot above the belt between
+   them (visible from high/rear angles). Extend the roof or add a rear deck.
+4. **Critic loop** — re-shoot hero/side/front/rear, compare against
+   `refs/tank500/`, refine proportions; then fill the `subject.md` §8 critic
+   table and mark Part 2 COMPLETE.
+
+### Verification + housekeeping
+
+- `node vehicle/check.mjs` → green: `subject ready … 1.934 x 1.905 x 5.078 m`,
+  `scene ready`, no page errors. Parts: body 1.934×0.750×4.859, glasshouse
+  1.840×0.810×2.950, wheels 1.912×0.772×3.622, spare 0.772×0.772×0.219.
+- Frames captured to `docs/vehicle-p2-{hero,side,front,rear}.png` (git-ignored)
+  via `vehicle/shot.ps1` (headless Chrome `--screenshot`, explicit
+  `--user-data-dir`, `--virtual-time-budget=6000`, `?shot=…&clean=1`).
+- New untracked helper scripts: `vehicle/probe.mjs` (bounds prober) and
+  `vehicle/shot.ps1` (frame capture). Both are dev-only, like `check.mjs`.
+- **Nothing committed.** HEAD is still `2fa0e33`. `vehicle/` untracked (its
+  `refs/` stays git-ignored). `cinema/subject.js` + `cinema/pitch.mjs`
+  leftovers untouched. `docs/session-handoff.md` is the only tracked file
+  touched (this entry).
+- Dev server `node serve.mjs 8000` is up; `/vehicle/` resolves. Standing rules
+  unchanged: no commit/push without an explicit order.
+
+## Work state — Vehicle: Part 2 (exterior shell) COMPLETE (2026-12-29 23:18 +05:00)
+
+Resumed on user's "continue". Every remaining Part 2 item landed in
+`vehicle/subject.js` and three critic rounds were run and scored in
+`vehicle/subject.md` §8. The paused entry above is kept for history.
+
+### Changed since the pause
+
+- **Tumblehome applied:** glasshouse `taperedBox(1.84 → 1.66)`, A/B/C/D
+  pillars `leaningPillar`s (0.09 inboard per side), roof 1.68 wide, rails at
+  ±0.69, sunroof 1.30. Glasshouse extended back to `CAB_REAR = -2.20` so the
+  glass runs to the tailgate and the rear-deck gap is closed.
+- **Windscreen rake:** `RAKE = 0.18` — glasshouse top-front corners and A-
+  pillar tops sheared back; mirrors moved onto the raked plane.
+- **Front pocket:** body core now stops at `FRONT - 0.12` so the grille
+  recess / chrome frame / 5 bars / badge, LED housings (with LED blocks proud
+  of the housing), bumper + recessed intake + fogs + skid form the front face
+  in a pocket — previously ALL of it was buried behind the solid body face.
+- **Side skins with wheel arches:** body = core (1.70 wide) + two thin skins
+  (±0.887…±0.967) with 0.95-long arch openings at each axle + dark liners +
+  body-colour brow lips; the old solid flare slabs are gone. Tyres now show
+  through the arches instead of peeking from under a slab.
+- **Tailgate + spare:** tapered lower panel belt → 1.50 (rear glass shows above
+  it, spare overlaps the glass band exactly as in rear.png); spare raised to
+  `SPARE_Y = 1.20`; badge strip + split chrome side strips at 1.32; tail lamps
+  at 1.02; plate holder left of the spare + "500" badge right. Spare z-stack
+  pushed 5 mm out and badge pulled back so depth stays exactly 5.078.
+- **Chrome beltline trim** along the bottom of the side glass (hero.jpeg).
+
+### Verification
+
+- `node vehicle/check.mjs` → green: `1.934 x 1.905 x 5.078 m (W x H x D)`, no
+  page errors. Parts: core 1.700×0.750×4.739, glasshouse 1.840×0.810×3.200,
+  roof 1.680×0.070×3.100, tailgate 1.840×0.450×0.170, spare 0.772×0.772×0.214.
+- Frames `docs/vehicle-p2-{hero,side,front,rear}.png` re-captured after each
+  critic round (git-ignored, `vehicle/shot.ps1`).
+- Critic verdict (§8): final 14/20; shell accepted at stylised massing+detail
+  level — remaining delta vs refs is staging (studio cove vs desert light) +
+  micro-trim, not shell.
+
+### Housekeeping
+
+- Nothing committed. HEAD `2fa0e33`. `vehicle/` untracked (refs git-ignored);
+  the only tracked file touched is `docs/session-handoff.md`. Cinema leftovers
+  (`cinema/subject.js` mod, `cinema/pitch.mjs` untracked) untouched.
+- **Next: Part 3 — colour choice.** `choices()` is still `undefined` in
+  `vehicle/subject.js`; the engine's `choice.js`/`panel.js` are linked but
+  inert until the tree lands. Paint system is ready (one shared `mat.paint` +
+  `userData.paintable` tags; Onyx Black default, Ivory White second).
+
+## Work state — Vehicle: Part 3 (colour choice) COMPLETE (2026-12-30 00:03 +05:00)
+
+Resumed on the user's "continue". The gesture landed and is verified through
+the real ui path. `vehicle/subject.js` and `vehicle/choice.js` changed;
+nothing committed (HEAD `2fa0e33`).
+
+### What landed
+
+- **`choices()` tree in `vehicle/subject.js`** (replaces `export const
+  choices = undefined`): `{ name: 'Tank 500 HEV', currency: 'PKR', levels:
+  ['colour'], start: shots.hero, base: 20500000 }` with ONE item **"Body"**
+  (details "Live repaint — two finishes", price 20500000 so the final card
+  totals from the car, shot hero) whose targets are every mesh tagged
+  `userData.paintable` (27 panels), and two options — Onyx Black `#121316`,
+  Ivory White `#e8e4da`, both price 0 — sharing one `apply()` that repaints
+  every tagged panel. Chrome / glass / rubber / alloy / trim are never
+  targeted.
+- **choice.js reshapes** (the "Parts 3/6 must re-shape them" flag from the
+  cinema copy): (1) an item owning >3 meshes lights at emissive 0.16 per mesh
+  instead of 0.45 — 27 panels at 0.45 would be a beacon on every hover;
+  (2) a zero-price option button reads "· Included", never "· PKR0".
+- **Material note:** `makeChoice` clones each targeted mesh's material at
+  init, so the repaint writes each clone's colour. The single shared
+  `mat.paint` remains the tagging source of truth; nothing else changed.
+- **New `vehicle/probe-choice.mjs`** — CDP probe driving the real ui path:
+  aim point confirmed by `choice.pickAt` → synthetic hover (27/27 panels
+  lit at 0.16) → click (final card: title "Choose your colour", two
+  "Included" options) → Ivory click (all panels `e8e4da`) →
+  `Page.captureScreenshot` → `docs/vehicle-p3-ivory.png` → Onyx click
+  (back to `121316`). **All green.** Probe bug fixed en route: `send()`
+  resolves with the whole CDP message, so the image is at
+  `shot.result.data`.
+
+### Verification
+
+- `node vehicle/check.mjs` (plain load, entry glide + tree together): green,
+  `choice ready: colour, 3 items, 0 taken`, no page errors, dims still
+  1.934 × 1.905 × 5.078 m.
+- Ivory frame eyeballed: every painted panel ivory, chrome grille / tinted
+  glass / tyres / alloys untouched, no leftover hover sheen after the swatch
+  pick.
+
+### Next
+
+- **Part 4 — interior cabin.** Refs in `vehicle/refs/tank500/`:
+  interior.webp, seats.webp, infotainment.webp, sound.webp. The reward path
+  (enter cabin → choose seat → build sheet) hangs off this part and Part 5;
+  `panel.js` is still unimported until Part 5.
+
+## Work state — Vehicle: Part 4 (interior cabin) COMPLETE (2026-12-30 00:27 +05:00)
+
+Resumed on the user's "continue". The full cabin is built and verified.
+`vehicle/subject.js` changed; nothing committed (HEAD `2fa0e33`).
+
+### What landed
+
+- **Section 10 in `vehicle/subject.js`** — the interior, built from the four
+  refs (`interior.webp`, `seats.webp`, `infotainment.webp`, `sound.webp`):
+  - **Materials** (`im` object): navy leather `#1e2d4a`, cream perforated
+    `#e8dfc8`, grey-brown wood `#7a6f62`, piano-black `#0d0d0f`, brushed
+    alloy, dark carpet, cream headliner, emissive screen `#1a3050`, teal
+    ambient LED `#18d4c8`, interior chrome. None are paintable.
+  - **Floor** at `SILL + 0.02` (0.32 m): carpet slab full cabin length +
+    rear cargo mat.
+  - **Headliner**: cream slab below the roof panel.
+  - **Dashboard**: navy upper + wood trim strip + cream lower + glovebox
+    inset; instrument cluster binnacle with emissive screen (driver side,
+    RHD at `-X`); floating 12.3" centre screen on a stand; centre vents;
+    analog clock; piano-key button row; teal ambient LED strip.
+  - **Steering wheel** (RHD): torus rim (navy), 3 alloy spokes, alloy hub
+    + chrome Tank badge, tilted column.
+  - **Centre console**: cream body + piano-black top, gear selector,
+    rotary dial, cup-holder rims, armrest pad.
+  - **Front seats** (×2): navy base + cream perforated insert + side
+    bolsters + tilted backrest + headrest + alloy rails.
+  - **Rear bench**: full-width navy + cream insert + tilted backrest +
+    three headrests + rails.
+  - **Door cards** (×2 front + ×2 rear): navy upper + wood armrest + cream
+    lower + alloy speaker grille + chrome door pull + window switch panel
+    + teal ambient strip. Quarter trim behind rear doors.
+  - **Rear cargo**: cream side panels + bulkhead + rubber mat.
+  - **Rear climate panel** (from `seats.webp`): piano-black face + two
+    alloy dials + USB-C/12V outlet strip on the console's back.
+  - **Rearview mirror** + **two sun visors**.
+  - **Cabin light**: one warm PointLight `#ffe8c8` intensity 1.8, range
+    3.5 m, `castShadow = false` (overrides the global shadow traverse).
+  - **Pillar interior trim**: cream lean-pillar liners inside every A/B/C/D
+    pillar (same lean + rake as the exterior pillars) so the interior sees
+    cream, not body-colour paint.
+- **`shots.cabin`** added: `{ pos: [0, 1.42, -1.10], target: [0, 1.05, 0.60], fov: 52 }` — from the rear seat looking forward.
+- **`parts.interior`** registered — `check.mjs` prints `part interior: 1.720 × 1.530 × 3.614 m`.
+- **New `vehicle/probe-cabin.mjs`** — asserts: camera inside cabin, 117
+  interior meshes, none paintable, cabin light present + no shadow, captures
+  `docs/vehicle-p4-cabin.png`. **All green.**
+- **New `vehicle/probe-cabin-wide.mjs`** — captures a wider interior angle
+  (`docs/vehicle-p4-wide.png`) from the passenger door.
+
+### Verification
+
+- `node vehicle/check.mjs`: green, `shots: hero, front, side, rear, cabin`,
+  no page errors, dims still 1.934 × 1.905 × 5.078 m.
+- `node vehicle/probe-choice.mjs`: all green (Part 3 colour choice unbroken
+  by the interior).
+- `node vehicle/probe-cabin.mjs`: all green (5/5 PASS).
+- Exterior shots re-captured (`docs/vehicle-p2-*.png`): normal file sizes,
+  interior fully contained inside the glasshouse, no leak.
+
+### Next
+
+- **Part 5 — seat → build sheet.** Wire `panel.js` (product panel beside
+  the 3D), reshape `choice.js`/`tour.js` seat semantics if needed. The
+  reward path: enter cabin → choose seat → confirm → build sheet.
+  `panel.js` is still unimported until this part.
+
+## Work state — Vehicle: Part 5 (seat → build sheet) COMPLETE (2026-12-30 00:40 +05:00)
+
+The reward path is live: enter the cabin → choose your seat → confirm →
+**build sheet**. `vehicle/` changed; nothing committed (HEAD `2fa0e33`).
+
+### What landed
+
+- **`subject.js`**
+  - `export const product` — the panel's identity: name, `short: 'Tank 500'`,
+    sub, article, blurb, `empty` hint ("Click the paintwork to choose a
+    colour · click the glass to step inside"), six published spec rows.
+  - **Three seat shots**: `seatDriver` / `seatPassenger` (from the opposite
+    rear corner, framing each front bucket) and `seatRear` (from the front
+    footwells looking back over the console). 8 shots total.
+  - **Seats became tagged groups** (Part 5): `ibox` grew a `parent`
+    parameter; sections 10f/10g build each seat into `seat-driver`,
+    `seat-passenger`, `seat-rear` groups tagged `userData.seat`. World
+    coordinates unchanged (groups sit at the origin); 117 interior meshes,
+    still none paintable.
+  - **`choices()` is two levels** (`['colour', 'seat']`): level 0 keeps the
+    shipped Body/colour gesture and adds **Cabin** — targeted at
+    `parts.glasshouse` (from outside, the glass is the door in), shot
+    `shots.cabin`, children = the three seats. Seat items carry a navy
+    `swatch` for the sheet row; no options, no price — the seat is part of
+    the published trim, never an upsell.
+- **`choice.js`** (the reshaping the handoff allowed):
+  - `confirmSelection` now RECORDS the seat (`confirmedSeat`) and opens the
+    **build sheet** (`openSheet`) in the same card: path line, one row per
+    chosen finish + the seat, the total, CONFIRMED stamp, Choose another /
+    Done. `confirmed = true` (the sheet is a confirmed build).
+  - A fresh pick closes a stale sheet (the recorded build stays in the
+    panel until replaced). `closeFinal` clears the sheet flag.
+  - `selection()` includes the confirmed seat row ("Seat · Driver seat ·
+    incl."). Totals are grouped thousands everywhere ("PKR 20,500,000").
+- **`panel.js`** imported at last (`scene.js`): money format, `product.short`
+  and `product.empty` hooks. The panel mirrors the live selection + total
+  + CONFIRMED through the existing `choice:change` event.
+- **`style.css`**: `#choice-final .sheet-row` / `.total` styles for the sheet.
+- **New `vehicle/probe-seat.mjs`** — 18 assertions, all green: Body + Cabin
+  at level 0; Cabin pickable from the hero shot; click descends to the three
+  seats; Driver seat pickable + selectable; look pane reads "Confirm Driver
+  seat"; Confirm opens the sheet (card text, rows, total PKR 20,500,000,
+  panel rows + CONFIRMED); Rear bench confirmed from its own shot; no page
+  errors. Frame: `docs/vehicle-p5-sheet.png`; seat poses captured by the new
+  `vehicle/shot5.ps1` → `docs/vehicle-p5-seatDriver|seatPassenger|seatRear.png`.
+
+### Verification
+
+- `node vehicle/check.mjs`: green — `choice ready: colour, seat, 7 items`,
+  8 shots, dims still 1.934 × 1.905 × 5.078 m, no errors.
+- `node vehicle/probe-seat.mjs`: 18/18 PASS.
+- `node vehicle/probe-choice.mjs`: all green (the colour gesture is untouched).
+- `node vehicle/probe-cabin.mjs`: all green (117 interior meshes, light ok).
+- Throwaway smoke (`%TEMP%\opencode\smoke-auto.mjs`): `?auto=1` runs the old
+  cinema tour to completion on the new tree (9.1 s, no errors) — its story
+  is rewritten in Part 6.
+
+### Next
+
+- ~~Part 6 — flights, auto tour + record~~ — **DONE, see below.**
+
+## Work state — Vehicle: Part 6 (flights, auto tour + record) COMPLETE (2026-12-30 00:47 +05:00)
+
+The course is complete: the page tells the Tank's real story by itself, and
+`vehicle/tour.mp4` is the record of it. `vehicle/` changed; nothing
+committed (HEAD `2fa0e33`).
+
+### What landed
+
+- **`vehicle/tour.js` rewritten — the vehicle edition.** The beats, in
+  order: hero **push-in** (one straight 2.4 s smoothstep flight — the shot
+  breathes) → the drawn cursor finds **Body** through the choice's own
+  `pickPoint` and clicks it (finish card opens) → **Ivory White** picked
+  (`optionButtons()`), the whole body repaints live → the card's
+  **Confirm** stamps it CONFIRMED, "Choose another" closes it → **Cabin**
+  clicked (the glass is the door in): fly inside, descend to the three
+  seats → **Driver seat** picked: camera glides to its framing, look pane
+  offers "Confirm Driver seat" → **Confirm**: the **build sheet** opens
+  (rows, total, stamp) and breathes 1.8 s → **Done**, **← Back** (the title
+  returns to "Choose your colour"), **Opening**: fly home, 2.4 s breathe
+  out. It reads only the choice's picking API (`itemsAtLevel`, `pickPoint`,
+  `optionButtons`, `confirmButton`), every move is a straight smoothstep
+  flight, every wait a clock wait, and every beat is logged with its clock
+  time (`tour beat: … @ Xs`) — that log is the timeline for any overlay
+  pass. The cinema edition's synthetic-cursor machinery (drawn dot,
+  `clickCanvas` / `clickEl`, pointerId 7, `setPointerCapture` stubs) carried
+  over unchanged; the head-turn pad is gone — the seat shots already frame
+  the story.
+- **`vehicle/probe-tour.mjs` (new)** — the real-clock verifier (~30 s):
+  the tour completes; the build ends confirmed with the right rows
+  (`Body: Ivory White`, `Seat: Driver seat`), the right total
+  (PKR 20,500,000), the body really repainted (`#e8e4da`), back at level 0,
+  no page errors. **7/7 PASS.**
+- **`vehicle/overlay-tour.mjs` (new)** — the phase-2 drawtext pass
+  (escaping proven byte-for-byte in `cinema/pitch.mjs`, ffmpeg 8.1.2):
+  title card 0.5–4.6 s ("GWM TANK 500 HEV" / "Dominate every terrain ·
+  built in pure 3D") on the push-in; price card 21.3–23.35 s ("FROM PKR
+  20,500,000" / "Tank 500 HEV · choose your colour · choose your seat") on
+  the final hero breathe; fade in 0.6 / out 0.7.
+- **`vehicle/tour.mp4`** — `node vehicle/record.mjs tour.mp4`: 561 frames,
+  23.4 s, 1920×1080 @ 24 fps, h264 yuv420p bt709, faststart. The overlay
+  pass replaces it in place and keeps the raw as `vehicle/tour-raw.mp4`
+  (both `*.mp4`, git-ignored, regenerable). Keyframes for eyeballing:
+  `docs/tour-f1…f7*.png` + `docs/tour-c1-title.png` / `tour-c2-price.png`.
+
+### Verification
+
+- `node vehicle/check.mjs`: green after the rewrite.
+- `node vehicle/probe-tour.mjs`: 7/7 PASS (beats, build state, repaint,
+  no errors).
+- `probe-choice.mjs`, `probe-cabin.mjs`, `probe-seat.mjs`: re-run after the
+  rewrite — all green (the tour touches none of their contracts).
+- `ffprobe`: h264 1920×1080, 24/1 fps, 23.375 s, 4.5 MB raw → 3.9 MB
+  carded. Nine extracted frames (300–450 KB each, none blank) eyeballed in
+  the Review pane.
+
+### Next
+
+- **Housekeeping only on the user's explicit order**: commit
+  `cinema/pitch.mjs` + the `cinema/subject.js` tweak + all of `vehicle/`
+  (its `refs/` stays ignored), push.
+- Optional, if ever wanted: **desert-golden-hour staging** for a pitch film
+  (`subject.md` §0) and the `?real=1` photo layer (documented experiment,
+  zero credits unless the user generates clips manually). The website
+  itself is done — all six parts shipped.
+
+## Work state — Vehicle: the realism pass R1–R7 (2026-12-30 15:10 +05:00)
+
+After Part 6 shipped, the user asked for a **realism pass judged part by part
+against the real car** — angle-matched comparisons, a report after every part,
+the user controlling the pacing (go/stop). Seven rounds ran; all of it lives
+in `vehicle/` (untracked) + `vehicle/subject.md`. The shell was formally
+accepted at **"stylised massing + detail level"** through R1–R6
+(`subject.md` §8) — the remaining massing deltas are documented, not chased
+(R7's decision, below).
+
+- **R1 — refs + harness.** The GWM 360° turntable frames were captured
+  (8 angles, `vehicle/refs/tank500/angles/`) and `vehicle/compare.mjs` builds
+  10 side-by-sides (real | mine) into `docs/compare/`. Angle mapping: the GWM
+  viewer's 0° is the rear, so `a = (180 − G) mod 360`; axis truth: the car
+  faces +Z, its own right is −X (RHD driver correct at −X).
+- **R2 — materials + lighting.** Every material carries its own
+  `envMapIntensity` via `userData.envTuned`; the engine presets and the cove
+  skip tuned materials so the subject's authored response survives every
+  staging. Verified against the refs angle by angle.
+- **R3 — wheels.** The tyre is a `LatheGeometry` revolve (sidewall bulge +
+  tread), `mat.tyre` stays `THREE.DoubleSide`; rims/spokes/hub read from the
+  side at every angle.
+- **R4 — body surfaces.** The flares define the published width (±0.967);
+  the side skins sit inboard (±0.860…±0.940); door shut-lines at
+  CUT_A 0.80 / CUT_B −0.31 / CUT_C −1.22; the hood/door creases are extruded
+  wedge folds, not decals.
+- **R5 — micro-details.** Glass re-toned near-black (env 0.6, roughness
+  0.12, opacity 0.93); the exhaust tips hidden; handles body-colour; the
+  spare plain body-colour (no ring/badge clutter).
+- **R6 — the interior colour option (the big one).** A **Trim** item joined
+  the choice tree (level 1, `['colour', 'seat & trim']`): **Beige with Blue /
+  Pure Black**, both included. Every interior leather/trim surface carries
+  `userData.intRole` (upper / insert / carpet / headliner / wood);
+  `repaintTrim` repaints by role live, metal and tech accents never change.
+  The build sheet and product panel grew the Trim row. `choice.js` fixes
+  landed with it: only reward-path **leaves** are selectable (an options or
+  children item can never "Confirm" as a seat), and the card heading reads
+  the item's own level. Two geometry fixes came out of the cabin shots:
+  the **core split** (the old solid core's top face was burying the entire
+  interior — the body core is now split around the cabin, exterior
+  byte-identical) and the **pillar liners** (thin z-facing panels standing on
+  each pillar's cabin-side face, leaning/raking with it). R6 close-out added
+  the **firewall liner** (satin-black panel at z 1.38…1.40 so the footwell
+  never shows body colour) and **dynamic seat swatch/details getters** (the
+  seat rows read the live trim — a Pure Black cabin no longer shows a navy
+  swatch).
+- **R7 — final critic pass + tour re-record.** The side/quarter composites
+  confirm the two known massing deltas (the greenhouse reads as a cap on a
+  tall body slab; the rear glass is a flat slab vs the real wrap-around).
+  **Decision: do NOT re-mass** — the shell was accepted at its level through
+  six rounds, the changes cascade into roof/hood/pillars/liners/interior with
+  no probe coverage; documented as known deltas instead. The real R7 work:
+  - **Trim beat in `tour.js`** — the tour now opens the Trim card, picks Pure
+    Black (the cabin repaints live on camera), confirms it, and moves on;
+    `probe-tour.mjs` asserts the Trim row + the cabin `#131316`.
+  - **The tour re-recorded**: 714 frames, **29.75 s**, 1920×1080 @ 24. The
+    old shipped cut predates the core fix — its cabin beats showed the buried
+    slab. Beat log (rec clock): hero 2.62, body card 5.46, ivory 6.88,
+    confirmed 8.17, inside+trim 11.87, trim card 14.58, black 16.17, trim
+    confirmed 17.46, seat 21.00, sheet 23.54, home 29.75.
+  - **`record.mjs` path fix** — the output now resolves against the script's
+    folder, not the shell's cwd (a relative `tour.mp4` had landed at the repo
+    root once; the stray was removed).
+  - **A real bug the re-record caught on tape**: Confirm clears the seat's
+    orange selection tint, but the seat-framing flight was still in the air —
+    when it landed, `updateHover` ran under the resting cursor and re-lit the
+    **confirmed** seat in orange beneath the open build sheet. Fix in
+    `choice.js`: the confirmed seat is excluded from hover lighting (`lit`
+    now checks `confirmedSeat`); clicking it still selects and re-lights.
+    `probe-seat.mjs` grew the regression assertion (hover the confirmed seat
+    → its emissive stays black; the pickAt check proves the ray really
+    landed on it). The tour was re-recorded **after** the fix — the sheet
+    moment now shows a black seat.
+  - **`overlay-tour.mjs` recalibrated** for the new duration: DUR 29.75,
+    title card stays on the opening push-in (0.5–4.6), price card moves to
+    the final hero breathe (27.4–29.6). The carded `vehicle/tour.mp4` is
+    verified: 714 frames / 29.75 s, both cards read correctly on extracted
+    frames, raw kept as `vehicle/tour-raw.mp4`.
+
+### Verification (all green, 2026-12-30)
+
+- `check.mjs`, `probe-choice`, `probe-cabin`, `probe-seat` (now with the
+  hover-glow regression assertion), `probe-tour` (Trim row + `#131316`):
+  **all pass**.
+- `compare.mjs` re-run: 10 composites regenerated, exterior stable through
+  R6/R7 (every change since R5 is interior or interaction).
+- Frames eyeballed: the trim beat (card open, cabin black, panel rows), the
+  build sheet (Body Ivory White | Trim Pure Black | Seat Driver seat,
+  CONFIRMED, black seat, hover card "Black leather · black insert · RHD"),
+  both overlay cards.
+
+### Housekeeping
+
+- **Nothing committed.** HEAD `2fa0e33`. `vehicle/` untracked (its `refs/`
+  stays git-ignored); `cinema/subject.js` modified + `cinema/pitch.mjs`
+  untracked from the cinema round; `docs/session-handoff.md` is the only
+  tracked file touched. `cinema/pitch.mp4` is **approved** — never re-render
+  or touch its source without an explicit request.
+- `vehicle/tour.mp4` (carded) + `vehicle/tour-raw.mp4` are git-ignored and
+  regenerable (`node vehicle/record.mjs tour.mp4` then
+  `node vehicle/overlay-tour.mjs`). The old shipped tour is backed up at
+  `%TEMP%\opencode\tour-shipped-backup.mp4`.
+- Housekeeping (commit/push) only on the user's explicit order.
+
+## Work state — Vehicle: Parts A + B COMPLETE, then THE PIVOT to a licensed GLB (2026-12-30)
+
+> The full active plan lives in **`docs/vehicle-rebuild-plan.md`** — read it
+> first. This entry is the compact handoff record.
+
+**Part A (the car) — COMPLETE, then superseded.** Lofted curved tub,
+continuous glass band with chrome loop (hidden B/C pillars), seated headlamps
++ lowered grille bars, flat hood, 20-spoke turbine wheels, cream-liner seam
+fixed. All four probes green. But the user judged it "still almost that
+boxy thing" — and asked the right question: the lamp/recliner replicas were
+perfect, why not this? Honest answer (recorded in the plan doc §3 "The
+ceiling"): those objects ARE primitives (revolutions, rounded boxes) so
+parametric code renders them natively; a car body is a freeform swept
+surface that cross-section code cannot reach — no character lines/shutlines,
+20-point sections, a tapered-box greenhouse, and the uncanny valley on a
+familiar vehicle. The loft was us fighting the medium. **Do not retry the
+hand-built realism push.**
+
+**Part B (the page) — COMPLETE.** The page is now an iCAUR-style viewer:
+full-bleed orbit viewport + bottom-centre swatch bar (`choice.js` rewritten,
+~120 lines): 2 exterior + 2 interior round swatches, name label, car/seat
+toggle flying `tree.start` ↔ `tree.inside`. Detail card (`panel.js`), buying
+flow, hover picker, `?real=1` (`real.js`): all unwired, files kept on disk.
+`choices()` reshaped to two flat `group`+`options` items. Tour rewritten
+(17.7 s: push-in → Ivory → cabin → Pure Black → home). Probes rewritten —
+`probe-choice`/`probe-seat`/`probe-tour` (+ unchanged `probe-cabin`) **all
+green**. Entry hint moved above the bar (`bottom: 118px`). Captures:
+`docs/vehicle-viewer-{exterior,interior}.png`.
+
+**THE PIVOT (user's call, Dec 30).** Replace the hand-built model with a
+licensed third-party asset — exactly what iCAUR's own viewer does. The user
+supplied **`vehicle/assets/tank_500_great_wall_motors.glb`** (225 MB,
+Sketchfab, **CC-BY-4.0** — author panderlaike_design; attribution REQUIRED on
+the page; user confirmed allowed). Inspected (full dossier in the plan doc
+§8): 158 meshes / 290 nodes / 14 materials / ~6.62M tris / 0 skins /
+0 animations; body paint material is **`Craska`** (ships dark slate ≈ #333A45
+— the "#030406" was a linear-floats-as-hex misread, corrected in D1; Onyx
+#121316 is written once at load); glass `Steklo`/`Steklo_zad` baked
+translucent; root
+node carries a Y-up→Z-up matrix and 57 nodes have transforms — normalize by
+world bbox to the published 5.078 × 1.934 × 1.905 m at load. **Exterior
+only — no interior; the interior axis is ON HOLD per the user.**
+
+**Part D (planned, awaiting the user's go)** — in the plan doc §4:
+GLTFLoader + normalization → repaint rewired to `Craska` → bar goes
+exterior-only (seat toggle + interior swatches out, cabin beats out of the
+tour) → CC-BY credit line → probes adapted → then Part C (re-verify vs refs,
+now meaningful). Hand-built `subject.js` stays on disk, unwired (delete only
+on explicit order). The GLB is git-ignored (`*.glb`) — never commit the
+236 MB binary.
+
+> **D1 COMPLETE (2026-12-30):** the GLB is the scene's subject — `glb.js`
+> (uniform scale anchored to the published height, seated, tagged, Onyx
+> written once at load because the asset ships in dark slate, not black) +
+> `studio.js` (the cove, carved out of subject.js) + exterior-only bar +
+> `probe-glb`/adapted probes, all green; captures `docs/vehicle-glb-*.png`.
+> Sub-part checklist + dossier corrections: plan doc §4/§8.
+>
+> **D2 COMPLETE (2026-12-30):** `tuneMaterials()` in `glb.js` — glass de-
+> blown (emissive off, dark tint, opacity 0.85; headlight covers split off
+> to `Steklo_lampa` by a geometric world-box touch test so the lamps stay
+> lit), tail lenses deep red instead of pink, paint roughness 0.08 (the hard
+> RectAreaLight quad on the hood softens), per-material `envMapIntensity` on
+> 15 materials (`userData.envTuned`). Glass env measured at 1.2/0.35/0.1:
+> RoomEnvironment radiates ~20, so anything above ~0.1 is a grey slab on
+> head-on panes — 0.1 final; the streaks are RectAreaLight DIRECT specular.
+> Cyclorama closed to a full 360° (the rear camera's open-edge seam is
+> gone). probe-glb gained a D2 glass assertion; all verifiers green;
+> captures re-eyeballed (Onyx + Ivory).
+>
+> **D3 COMPLETE (2026-12-30):** the tour is re-cut EXTERIOR-ONLY — push-in
+> → the face → the flank → Ivory White repainted mid-flank → the tail in
+> the new finish → home (the cabin beats are gone, not skipped; probe-tour
+> asserts the full 7-beat sequence in order). The CC-BY-4.0 credit rides on
+> the page bottom-left at ALL times — `#credit` in `index.html`, styled in
+> `style.css`, required block in `subject.md`; deliberately not class "ui",
+> so it survives ?clean=1, captures and recordings (licence condition, not
+> chrome). Also: the look pane's dead "From screen" button (hand-built-era
+> `shots.fromScreen`) is removed by `look.js` when its shot is missing.
+>
+> **D4 COMPLETE (2026-12-30) — Part D DONE.** Verification sweep: full
+> suite green (probe-glb/probe-choice/probe-tour/check.mjs), fresh
+> captures, and compare.mjs hardened for the GLB (sceneReady readiness,
+> double-rAF frame settle, Ivory repaint to match the refs' white cars)
+> then run: 10 side-by-sides in docs/compare/. Verdict: the GLB reads as
+> the same vehicle at every matched angle; the honest gaps are in the plan
+> doc's §4 D4 block (no tailgate spare, headlight blob at dead-front, ~5%
+> short length, harness framing, pillar chrome, staging). Next: Part C
+> proper (the realism pass vs the refs). Nothing committed; the GLB stays
+> git-ignored; the CC-BY credit line on the page is REQUIRED forever.
+
+> **Part C COMPLETE (2026-12-31) — the realism pass.** Fed by the
+> docs/compare/ side-by-sides; every change decided by a CAPTURED candidate
+> sweep, never opinion. Tooling: throwaway `diag-partc.mjs` (live material
+> census) + `diag-partc2.mjs` (raycast histogram + candidate sweeps,
+> captures in `%TEMP%\opencode\partc\`) — reusable if the asset changes.
+>
+> - **C1 lamps:** `svet` emissive OFF (`#000000`), base `#3a3d42`. The
+>   shipped emissive `#c5c5c5` (linear 0.56) read as a uniform white blob
+>   at front/quarter vs the refs' crisp UNLIT lamps. Sweep s0–s3 (front +
+>   FLQ captures per candidate) picked off/dark-housing: the cluster now
+>   resolves into elements, the lower strip into discrete dots.
+> - **C2 window surround:** the surround loop (frame + B/C pillars — ONE
+>   `Chrom` mesh; geometric rule: Chrom AND world bbox y.min>1.1,
+>   y.max>1.5, x-span>1.4, census-proven unique) got a dark-satin clone
+>   `Chrom_okna` (`#26282b`, metal 1, rough 0.32, env 0.9). Sweep c0–c2
+>   picked dark satin over gloss-black (gloss sheened grey at dead-side).
+>   Refs' greenhouse (leftside + RLQ cards) is one continuous dark band.
+>   Meshes tagged `userData.surroundDark` — never node names.
+> - **Grille judged NO-CHANGE on evidence:** raycast histogram across the
+>   grille face shows dark content already in the gaps (`chernota` 22/120
+>   rays) — the pale read is the mirror-chrome bars reflecting the bright
+>   cove; dulling chrome globally would cost grille/bumper-trim character.
+>   Recorded as an honest remaining gap, not fixed with a guess.
+> - Verification: `probe-glb.mjs` grew to **9 checks** (adds the C1 svet
+>   emissive assertion + the C2 surround-clone assertion); full suite
+>   green (probe-glb 9, probe-choice 8, probe-tour 6, check.mjs clean);
+>   `compare.mjs` re-run (10 side-by-sides regenerated); front / FLQ /
+>   leftside / RLQ eyeballed — lamps and greenhouse now match the refs'
+>   read at every matched angle.
+> - Honest remaining gaps after Part C: grille bars read brighter than the
+>   refs' at dead-front (raycast evidence above); no tailgate spare (asset
+>   geometry); ~5% short length (accepted); staging cove-vs-cutout;
+>   harness framing wider/higher than the refs' crops. Nothing committed;
+>   the GLB stays git-ignored; the CC-BY credit line is REQUIRED forever.
+>   Next: the user's call — nothing scheduled.
+
+**Housekeeping:** NOTHING committed. HEAD `2fa0e33`. `vehicle/` untracked;
+`cinema/subject.js` modified; `cinema/pitch.mjs` untracked; `docs/` edits
+local (this file + the plan doc are the exceptions — handoff is tracked,
+force-added; the plan doc is inside ignored `docs/`). `cinema/pitch.mp4`
+approved — never touch. Dev server `node serve.mjs 8000`.
 
 ## Environment / commands
 

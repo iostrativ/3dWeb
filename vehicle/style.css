@@ -1,0 +1,273 @@
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #8fbde4;
+}
+canvas { display: block; }
+
+/* the interface: hidden with opacity in clean mode, never display:none,
+   so the auto tour of Lesson 06 can still press it */
+.ui {
+  position: fixed;
+  top: 14px;
+  left: 16px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(20, 24, 28, 0.55);
+  color: #f2f2f0;
+  font: 500 13px/1.2 system-ui, sans-serif;
+  letter-spacing: 0.02em;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  opacity: 1;
+  transition: opacity 0.2s;
+  user-select: none;
+}
+body.clean .ui { opacity: 0; transition: none; }
+body.clean { cursor: none; }
+
+/* the choice (Lesson 05): a [hidden] element must really hide */
+[hidden] { display: none !important; }
+
+/* the viewer's swatch bar (choice.js, Part B): bottom-centre, the ONE
+   piece of interface on an otherwise full-bleed viewport — the iCAUR
+   panoramic viewer's shape. Round swatches, the selected finish's name
+   above the row, and a car/seat toggle at either end. Class "ui" →
+   ?clean=1 hides it (opacity 0); the auto tour can still press it */
+#viewer {
+  top: auto;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px 12px;
+  border-radius: 18px;
+  z-index: 5;
+}
+#viewer-name {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  min-height: 16px;
+}
+#viewer-row { display: flex; align-items: center; gap: 12px; }
+#viewer-swatches { display: flex; align-items: center; gap: 10px; }
+/* the car/seat toggle: two icon buttons; the active mode lights up */
+.viewer-mode {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(242, 242, 240, 0.6);
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+.viewer-mode:hover { background: rgba(255, 255, 255, 0.16); color: #f2f2f0; }
+.viewer-mode.on {
+  background: rgba(255, 255, 255, 0.22);
+  border-color: rgba(255, 255, 255, 0.55);
+  color: #ffffff;
+}
+/* the swatches: round dots of the finish colour; the selected one wears
+   a white ring (iCAUR) */
+.viewer-sw {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  transition: transform 0.12s, border-color 0.12s, box-shadow 0.12s;
+}
+.viewer-sw:hover { transform: scale(1.08); }
+.viewer-sw.sel {
+  border-color: #ffffff;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.25), 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
+#tour-cursor {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.95);
+  border: 2px solid rgba(20, 24, 28, 0.6);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+  z-index: 10;
+}
+
+/* the front door: the cinematic glide-in (entry.js). The card speaks
+   during the glide, the hint after it; neither ever takes the mouse. */
+#entry {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+  font-family: system-ui, sans-serif;
+}
+.entry-card {
+  position: absolute;
+  left: 7vw;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #23272c;
+  opacity: 0;
+  transition: opacity 0.8s ease;
+}
+.entry-card h1 {
+  margin: 0 0 6px;
+  font-size: clamp(34px, 5.5vw, 62px);
+  font-weight: 600;
+  letter-spacing: 0.14em;
+}
+.entry-card p { margin: 0 0 4px; font-size: clamp(13px, 1.4vw, 16px); font-weight: 500; }
+.entry-card .entry-meta { opacity: 0.65; font-weight: 400; }
+#entry.show-card .entry-card { opacity: 1; }
+.entry-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 118px; /* above the swatch bar (bottom-centre) — the hint must
+                    never sit on top of the interface */
+  transform: translateX(-50%);
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgba(20, 24, 28, 0.55);
+  color: #f2f2f0;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+#entry.show-hint .entry-hint { opacity: 1; }
+/* during the glide the page's own interface waits: the card is the only
+   voice. body.entrying is set by entry.js, removed on landing. */
+body.entrying .ui { opacity: 0; pointer-events: none; transition: none; }
+/* narrow screens: the card centers, the lamp stays above it */
+@media (max-width: 700px) {
+  .entry-card { left: 50%; top: auto; bottom: 12vh; transform: translateX(-50%); text-align: center; }
+}
+
+/* the real version (Lesson 09): photos and clips over the invisible 3D.
+   The layer never takes the mouse — the canvas underneath still picks. */
+#real-layer { position: fixed; inset: 0; z-index: 1; pointer-events: none; }
+#real-layer img, #real-layer video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+#real-tint {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  mix-blend-mode: multiply;
+}
+/* while a clip plays every .ui fades out: titles and buttons only when the
+   camera is still */
+body.real.playing .ui { opacity: 0; transition: none; }
+/* the 3D stays hidden until the opening still has decoded */
+body.real:not(.ready) canvas { visibility: hidden; }
+
+/* the look-around pane: bottom-right, clear of the swatch bar (bottom-
+   centre) — drag the pad to pan the view 360° from where you stand */
+#look {
+  top: auto;
+  bottom: 14px;
+  left: auto;
+  right: 18px;
+  padding: 12px 14px 10px;
+  border-radius: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  z-index: 5;
+}
+#look-pad {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  cursor: grab;
+  touch-action: none;
+}
+#look-pad:active { cursor: grabbing; background: rgba(255, 255, 255, 0.14); }
+#look-dot {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  border-radius: 50%;
+  background: #ff7a12;
+  box-shadow: 0 0 10px rgba(255, 122, 18, 0.85);
+  pointer-events: none;
+}
+#look-row { display: flex; align-items: center; gap: 6px; }
+#look-row button {
+  border: 0;
+  border-radius: 999px;
+  padding: 5px 11px;
+  background: rgba(255, 255, 255, 0.16);
+  color: #f2f2f0;
+  font: 500 12px system-ui, sans-serif;
+  cursor: pointer;
+  white-space: nowrap;
+}
+#look-row button:hover { background: rgba(255, 255, 255, 0.28); }
+#look-label { font-size: 11px; opacity: 0.7; }
+
+/* narrow windows: the pane tucks smaller so the bottom-sheet card fits */
+@media (max-width: 640px) {
+  #look { right: 10px; bottom: 10px; padding: 8px; }
+  #look-pad { width: 72px; height: 72px; }
+  #look-label { display: none; }
+}
+
+/* the attribution (CC-BY-4.0 — REQUIRED, never remove): bottom-left,
+   clear of the swatch bar (bottom-centre) and the look pane (bottom-
+   right). Deliberately NOT class "ui": ?clean=1 fades the interface,
+   but attribution is a licence condition — it stays on every frame,
+   captures and recordings included. The container never takes the
+   mouse; only the links do. */
+#credit {
+  position: fixed;
+  left: 16px;
+  bottom: 14px;
+  z-index: 5;
+  max-width: 36vw;
+  font: 400 11px/1.5 system-ui, sans-serif;
+  letter-spacing: 0.02em;
+  color: rgba(28, 32, 38, 0.6);
+  pointer-events: none;
+}
+#credit a {
+  color: rgba(28, 32, 38, 0.8);
+  text-decoration: none;
+  border-bottom: 1px solid rgba(28, 32, 38, 0.28);
+  pointer-events: auto;
+}
+#credit a:hover { color: #14181c; border-bottom-color: rgba(28, 32, 38, 0.65); }
+@media (max-width: 640px) {
+  #credit { left: 10px; bottom: 8px; font-size: 10px; max-width: 48vw; }
+}
