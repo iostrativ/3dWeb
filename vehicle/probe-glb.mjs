@@ -115,6 +115,137 @@ const info = JSON.parse(await evalJs(`(() => {
       });
       return { n, name, color };
     })(),
+    // Part E: lamp interiors dark, and the door handles split out silver
+    interior: (() => {
+      let n = 0, name = null, color = null, zmax = -1e9;
+      window.scene.traverse(o => {
+        if (o.isMesh && o.userData.lampInterior) {
+          n++; name = o.material?.name ?? null; color = o.material?.color?.getHexString() ?? null;
+          zmax = Math.max(zmax, new window.THREE.Box3().setFromObject(o).max.z);
+        }
+      });
+      return { n, name, color, zmax: +zmax.toFixed(2) };
+    })(),
+    handles: (() => {
+      let n = 0, tris = 0, name = null, minX = 1e9, maxX = -1e9, minZ = 1e9, maxZ = -1e9;
+      window.scene.traverse(o => {
+        if (o.isMesh && o.userData.handles) {
+          n++; name = o.material?.name ?? null;
+          tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3;
+          const b = new window.THREE.Box3().setFromObject(o);
+          minX = Math.min(minX, b.min.x); maxX = Math.max(maxX, b.max.x);
+          minZ = Math.min(minZ, b.min.z); maxZ = Math.max(maxZ, b.max.z);
+        }
+      });
+      return { n, tris: Math.round(tris), name, minX: +minX.toFixed(2), maxX: +maxX.toFixed(2), minZ: +minZ.toFixed(2), maxZ: +maxZ.toFixed(2) };
+    })(),
+    // Part F: rear badges recoloured satin silver, V6 row deleted
+    badges: (() => {
+      let n = 0, tris = 0, name = null, color = null, minX = 1e9, maxX = -1e9, minY = 1e9, minCy = 1e9;
+      const v = new window.THREE.Vector3();
+      window.scene.traverse(o => {
+        if (!o.isMesh || !o.userData.badge) return;
+        n++; name = o.material?.name ?? null; color = o.material?.color?.getHexString() ?? null;
+        const g = o.geometry;
+        tris += (g.index ? g.index.count : g.attributes.position.count) / 3;
+        const b = new window.THREE.Box3().setFromObject(o);
+        minX = Math.min(minX, b.min.x); maxX = Math.max(maxX, b.max.x);
+        minY = Math.min(minY, b.min.y);
+        if (g.index) {
+          o.updateWorldMatrix(true, false);
+          const pos = g.attributes.position;
+          const arr = g.index.array;
+          for (let t = 0; t < arr.length / 3; t++) {
+            let cy = 0;
+            for (let k = 0; k < 3; k++) { v.fromBufferAttribute(pos, arr[t * 3 + k]).applyMatrix4(o.matrixWorld); cy += v.y / 3; }
+            minCy = Math.min(minCy, cy);
+          }
+        }
+      });
+      return { n, tris: Math.round(tris), name, color, minX: +minX.toFixed(2), maxX: +maxX.toFixed(2), minY: +minY.toFixed(3), minCy: +minCy.toFixed(4) };
+    })(),
+    // Part G: tailgate band — full-width satin slab in, wing island gone.
+    // wingTris: leftover triangles on any Chrom mesh deep in the band zone
+    // (all verts y >= 1.20, z <= -2.25, |x| <= 0.72) — must be zero.
+    band: (() => {
+      let n = 0, tris = 0, name = null, color = null, wingTris = 0;
+      let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9, minZ = 1e9;
+      const b = new window.THREE.Box3();
+      const v = new window.THREE.Vector3();
+      window.scene.traverse(o => {
+        if (!o.isMesh) return;
+        if (o.userData.bandTrim) {
+          n++; name = o.material?.name ?? null; color = o.material?.color?.getHexString() ?? null;
+          tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3;
+          b.setFromObject(o);
+          minX = Math.min(minX, b.min.x); maxX = Math.max(maxX, b.max.x);
+          minY = Math.min(minY, b.min.y); maxY = Math.max(maxY, b.max.y);
+          minZ = Math.min(minZ, b.min.z);
+          return;
+        }
+        if (![].concat(o.material).every(m => m?.name === 'Chrom')) return;
+        const g = o.geometry;
+        if (!g.index) return;
+        o.updateWorldMatrix(true, false);
+        const pos = g.attributes.position;
+        const arr = g.index.array;
+        for (let t = 0; t < arr.length / 3; t++) {
+          let deep = true;
+          for (let k = 0; k < 3; k++) {
+            v.fromBufferAttribute(pos, arr[t * 3 + k]).applyMatrix4(o.matrixWorld);
+            if (!(v.y >= 1.20 && v.z <= -2.25 && Math.abs(v.x) <= 0.72)) { deep = false; break; }
+          }
+          if (deep) wingTris++;
+        }
+      });
+      return { n, tris: Math.round(tris), name, color, wingTris,
+        minX: +minX.toFixed(3), maxX: +maxX.toFixed(3), minY: +minY.toFixed(3), maxY: +maxY.toFixed(3), minZ: +minZ.toFixed(3) };
+    })(),
+    // Part H: spare cover + name plate + keyhole + handle, trapezoid gone.
+    // trapTris: leftover triangles on any Chrom mesh in the trapezoid zone
+    // (all verts y 0.90..1.15, z <= -2.19, |x| <= 0.46) — must be zero.
+    hatch: (() => {
+      const out = { cover: null, plate: null, keyhole: null, handles: 0, handleBar: null, trapTris: 0 };
+      const b = new window.THREE.Box3();
+      const v = new window.THREE.Vector3();
+      window.scene.traverse(o => {
+        if (!o.isMesh) return;
+        const u = o.userData;
+        if (u.spareCover) {
+          b.setFromObject(o);
+          out.cover = { mat: o.material?.name ?? null, paintable: !!u.paintable,
+            cx: +((b.min.x + b.max.x) / 2).toFixed(3), cy: +((b.min.y + b.max.y) / 2).toFixed(3),
+            R: +((b.max.x - b.min.x) / 2).toFixed(3), zmin: +b.min.z.toFixed(3) };
+        }
+        if (u.coverBar) {
+          b.setFromObject(o);
+          out.plate = { mat: o.material?.name ?? null, cy: +((b.min.y + b.max.y) / 2).toFixed(3),
+            w: +(b.max.x - b.min.x).toFixed(3), zmin: +b.min.z.toFixed(3) };
+        }
+        if (u.keyhole) out.keyhole = o.material?.name ?? null;
+        if (u.tailHandle) {
+          out.handles++;
+          if (o.material?.name === 'Craska') {
+            b.setFromObject(o);
+            out.handleBar = { cx: +((b.min.x + b.max.x) / 2).toFixed(3), cy: +((b.min.y + b.max.y) / 2).toFixed(3) };
+          }
+        }
+        if (o.material?.name === 'Chrom' && o.geometry.index) {
+          o.updateWorldMatrix(true, false);
+          const pos = o.geometry.attributes.position;
+          const arr = o.geometry.index.array;
+          for (let t = 0; t < arr.length / 3; t++) {
+            let deep = true;
+            for (let k = 0; k < 3; k++) {
+              v.fromBufferAttribute(pos, arr[t * 3 + k]).applyMatrix4(o.matrixWorld);
+              if (!(v.y >= 0.90 && v.y <= 1.15 && v.z <= -2.19 && Math.abs(v.x) <= 0.46)) { deep = false; break; }
+            }
+            if (deep) out.trapTris++;
+          }
+        }
+      });
+      return out;
+    })(),
   });
 })()`));
 console.log('info:', JSON.stringify(info));
@@ -132,6 +263,37 @@ const surR = info.surround.color ? parseInt(info.surround.color.slice(0, 2), 16)
 check('window surround darkened: dark clone, not mirror chrome (C2)',
   info.surround.n >= 1 && info.surround.name === 'Chrom_okna' && surR < 64,
   `${info.surround.n} meshes, ${info.surround.name} #${info.surround.color}`);
+const intR = info.interior.color ? parseInt(info.interior.color.slice(0, 2), 16) : 255;
+check('lamp interiors darkened, grille untouched (E1)',
+  info.interior.n >= 10 && info.interior.name === 'Svet_interior' && intR < 100 && info.interior.zmax <= 2.29,
+  `${info.interior.n} meshes, ${info.interior.name} #${info.interior.color}, zmax ${info.interior.zmax}`);
+check('door handles split out and silver (E2)',
+  info.handles.n >= 1 && info.handles.tris >= 1500 && info.handles.name === 'Chrom_ruchki' &&
+  info.handles.minX < -0.8 && info.handles.maxX > 0.8 && info.handles.minZ < -0.7 && info.handles.maxZ > -0.05,
+  `${info.handles.n} meshes, ${info.handles.tris} tris, ${info.handles.name}, x ${info.handles.minX}..${info.handles.maxX}, z ${info.handles.minZ}..${info.handles.maxZ}`);
+check('rear badges satin silver, V6 removed (F)',
+  info.badges.n === 2 && info.badges.name === 'Chrom_emblema' &&
+  info.badges.minX < -0.4 && info.badges.maxX > 0.4 && info.badges.minCy > 0.7225,
+  `${info.badges.n} meshes, ${info.badges.tris} tris, ${info.badges.name} #${info.badges.color}, x ${info.badges.minX}..${info.badges.maxX}, min centroid y ${info.badges.minCy}`);
+check('tailgate band: full-width satin cover, wing removed (G)',
+  info.band.n === 1 && info.band.name === 'Chrom_polosa' && info.band.color === 'c7cbd1' &&
+  info.band.minX <= -0.68 && info.band.maxX >= 0.66 && info.band.minY >= 1.12 && info.band.maxY <= 1.27 &&
+  info.band.minZ <= -2.29 && info.band.wingTris === 0,
+  `${info.band.name} #${info.band.color}, x ${info.band.minX}..${info.band.maxX}, y ${info.band.minY}..${info.band.maxY}, z.min ${info.band.minZ}, leftover wing tris ${info.band.wingTris}`);
+check('spare cover: body-paint dome right of centre + name plate (H)',
+  info.hatch.cover?.mat === 'Craska' && info.hatch.cover.paintable &&
+  info.hatch.cover.cx <= -0.05 && info.hatch.cover.cx >= -0.21 &&
+  info.hatch.cover.cy >= 0.98 && info.hatch.cover.cy <= 1.12 &&
+  info.hatch.cover.R >= 0.34 && info.hatch.cover.R <= 0.42 &&
+  info.hatch.cover.zmin <= -2.46 &&
+  info.hatch.plate?.mat === 'Chrom_nakladka' && Math.abs(info.hatch.plate.cy - 1.21) <= 0.05 &&
+  info.hatch.plate.w >= 0.5 && info.hatch.keyhole !== null,
+  info.hatch.cover ? `cover ${info.hatch.cover.mat} c(${info.hatch.cover.cx}, ${info.hatch.cover.cy}) R ${info.hatch.cover.R} z.min ${info.hatch.cover.zmin}; plate ${info.hatch.plate.mat} cy ${info.hatch.plate.cy} w ${info.hatch.plate.w}; keyhole ${info.hatch.keyhole}` : 'no cover');
+check('trapezoid gone, tailgate handle left of cover (H)',
+  info.hatch.trapTris === 0 && info.hatch.handles >= 2 &&
+  info.hatch.handleBar?.cx >= 0.38 && info.hatch.handleBar?.cx <= 0.58 &&
+  info.hatch.handleBar?.cy >= 1.0 && info.hatch.handleBar?.cy <= 1.14,
+  `trapezoid leftovers ${info.hatch.trapTris}, handle meshes ${info.hatch.handles}, bar at ${info.hatch.handleBar ? `(${info.hatch.handleBar.cx}, ${info.hatch.handleBar.cy})` : '?'}`);
 console.log(`note: W ${W.toFixed(3)} m (incl. mirrors; published body-only 1.934) · D ${D.toFixed(3)} m (asset's own proportion; published 5.078) · ${info.meshCount} meshes · ~${Math.round(info.tris / 1000)}k tris`);
 
 // ---- 3. the four exterior captures (clean mode: pure 3D) ----

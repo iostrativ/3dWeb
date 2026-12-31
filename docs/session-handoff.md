@@ -1148,11 +1148,155 @@ on explicit order). The GLB is git-ignored (`*.glb`) — never commit the
 >   the GLB stays git-ignored; the CC-BY credit line is REQUIRED forever.
 >   Next: the user's call — nothing scheduled.
 
-**Housekeeping:** NOTHING committed. HEAD `2fa0e33`. `vehicle/` untracked;
-`cinema/subject.js` modified; `cinema/pitch.mjs` untracked; `docs/` edits
-local (this file + the plan doc are the exceptions — handoff is tracked,
-force-added; the plan doc is inside ignored `docs/`). `cinema/pitch.mp4`
-approved — never touch. Dev server `node serve.mjs 8000`.
+> **Part E COMPLETE (2026-12-31) — user-requested legibility + trim pass.**
+> Two asks on Ivory White: lamp interiors that read against the white body,
+> and silver door handles. Census-first, sweep-decided (throwaway tooling
+> `diag-handles*.mjs`, `diag-lamp4.mjs`, `diag-partc5/6/8/9.mjs`, captures
+> in `%TEMP%\opencode\partc\`).
+>
+> - **E1 lamp interiors:** the white read was NOT the svet faces (dark
+>   since C1) nor the glass cover (smoked-cover candidate: no pixel change)
+>   — it was the REFLECTOR meshes behind the covers. Rule: world box
+>   touches a svet box (grown 0.12) AND material entirely {Metal, Chrom,
+>   material_0} AND z.max ≤ 2.29 (the z cut spares the grille chrome — a
+>   first looser rule swallowed the bars, caught in the f1 captures).
+>   13 meshes → `Svet_interior` (#4a4d52, metal 0.6, rough 0.5, env 0.6),
+>   tagged `userData.lampInterior`.
+> - **E2 silver handles (geometry surgery):** census proved the handles are
+>   unwelded connected-component islands inside the Craska door mesh (no
+>   separate node, zero ray hits outboard of |x| > 0.985). `silverHandles()`
+>   in glb.js: union-find per Craska mesh in the handle band, handle rule
+>   (≥ 400 tris, cy 1.05..1.25, |cx| ≥ 0.84, sx < 0.12, sy ≤ 0.06, sz
+>   0.07..0.4 → exactly the 8 islands of the 4 handles), triangles MOVED
+>   via index surgery (no cracks) into a sibling mesh wearing `Chrom_ruchki`
+>   satin silver (#c7cbd1, metal 1, rough 0.35 — 0.22 sparkled on the
+>   low-poly facets, 0.5 chalky). Sibling is NOT paintable → silver through
+>   every repaint (Onyx→Ivory round-trip verified).
+> - Verification: `probe-glb` at **11 checks** (E1 interior + E2 handle
+>   assertions); full suite green (probe-glb 11, probe-choice 8, probe-tour
+>   6, check.mjs clean); `compare.mjs` re-run; leftside/front eyeballed —
+>   handles match the refs', interiors read on Ivory. Committed earlier in
+>   `a635c3f` (Parts B/C/D); Part E is UNCOMMITTED pending the user's word.
+> - Honest gaps: handle facets visible at extreme close range (asset
+>   geometry, softened not erased) — CORRECTED in the Part F entry below:
+>   that sparkle was shattered geometry from a `setIndex()` misuse, not
+>   facets; smoked covers tested-and-rejected; Part C's gap list otherwise
+>   stands.
+
+> **Part F COMPLETE (2026-12-31) — rear badges: satin silver + V6 gone, and
+> the Part E handle bug fixed.** User's ask: the TANK / 500 lettering
+> vanishes on Ivory White, and V6 removed entirely. Census + hide tests
+> (`diag-badges*.mjs`): two separate mirror-chrome meshes — `Object_56` =
+> TANK (x 0.46..0.66) and `Object_168` = 500-over-V6 (glyphs y 0.728..0.759
+> / 0.690..0.718). They wear the shared `Chrom` and were never repainted —
+> the vanish is chrome mirroring the white cove (same physics as E2's Ivory
+> handles). NOTE: the camera views the tail from BEHIND → world +x renders
+> screen-LEFT (TANK reads screen-left).
+>
+> - **F1 recolor:** geometric rule (material entirely `Chrom` + bbox y
+>   0.66..0.80 + |cx| ≥ 0.4 + z.max ≤ −2.22 — spares step/plate/trim and
+>   all front chrome) picks exactly the 2 badge meshes → clone
+>   `Chrom_emblema` (the E2 sweep-decided satin: #c7cbd1, metal 1, rough
+>   0.35, env 1.0), tag `userData.badge`. Shared `Chrom` never modified.
+> - **F2 V6 deletion:** triangles with world centroid y < 0.7225 cut (the
+>   0.718..0.728 glyph gap — below every TANK/500 glyph): 9,016 tris gone,
+>   no other glyph touched. DELETED, not hidden — cannot be repainted back.
+> - **Part E bug found + fixed on the way:** the handle index surgery had
+>   pushed TRIANGLE IDS into `setIndex()` (which takes VERTEX indices) →
+>   out-of-range vertices → shattered handles; the "facet sparkle" Part E
+>   shipped was this bug, misreported as low-poly facets. `silverHandles()`
+>   and `badges()` now push `arr[t*3+k]` vertex indices and recompute
+>   bbox/sphere after every `setIndex`. Handles verified as clean solid
+>   satin bars (t1); honest count 8 islands / 5,472 tris.
+> - Verification: `probe-glb` at **12 checks** (badge assertion incl. min
+>   centroid y 0.7248 > the split = V6 provably gone); full suite green
+>   (probe-glb 12, probe-choice 8, probe-tour 6, check.mjs clean);
+>   `compare.mjs` re-run (10 side-by-sides), rear + both rear quarters
+>   eyeballed; close-ups t1..t5 in `%TEMP%\opencode\partc\` — badges read
+>   on BOTH finishes. Parts E + F UNCOMMITTED pending the user's word.
+> - Honest gaps: on Ivory the satin badges read lower-contrast than on Onyx
+>   (silver mirrors the white cove — physically what real chrome does in a
+>   white studio); shapes stay legible via edge shadow, no tweak made on
+>   spec. Part C/E gap lists otherwise stand.
+
+> **Part G COMPLETE (2026-12-31) — tailgate band: full-width silver cover.**
+> User's ask: the wing garnish between the tail lamps tapers at the sides —
+> fill the whole band. Hide tests + island census + ray profiles
+> (`diag-band*.mjs`): the wing = island 1 of `Object_213` (38,656 tris,
+> y 1.134..1.259, x −0.702..0.686); the same mesh's side panels and the
+> handle surround (`Object_111`) stay. The panel behind is a FRAME
+> (`Object_211`) with an opening into the cargo area — the fill must CLOSE
+> it, not tint it.
+>
+> - **G1:** wing island REMOVED by a geometric rule (Chrom mesh + island
+>   bbox y 1.10..1.30 + x span ≥ 1.2 + z.min ≤ −2.28 + z.max ≤ −2.15 +
+>   y span ≤ 0.20 — side panels / surround / sliver / full-length strips
+>   all fail it), vertex-index surgery, bbox recomputed.
+> - **G2:** `bandTrim()` in glb.js builds a DOMED strip cover: front face
+>   z −2.315 centre → −2.240 ends, 10 cm thick, x −0.703..0.687, y
+>   1.132..1.262, material `Chrom_polosa` (the E2 satin recipe). A flat
+>   box was built first — rejected on pixels (floating plate at 3/4). The
+>   frame's lip poked through the first dome (0–2 mm at x ≈ ±0.40, found
+>   by a 1 cm ray scan after a shadow-acne hypothesis was rejected) →
+>   +5 mm shift; full-span clearance scan: 1,794 rays, 0 violations.
+> - Verification: `probe-glb` at **13 checks** (band bbox + material +
+>   wing-gone scan: 0 leftover triangles); full suite green (probe-glb 13,
+>   probe-choice 8, probe-tour 6, check.mjs clean); `compare.mjs` re-run;
+>   g3/g4/g5/g7 captures — the full-width sweep reads on BOTH finishes.
+>   UNCOMMITTED with Parts E + F, pending the user's word.
+> - Honest gaps: the generated dome is smoother/simpler than the original
+>   sculpted wing at extreme close range; the wing deletion is irreversible
+>   without undoing the surgery. Part C/E/F gap lists stand.
+
+> **Part H COMPLETE (2026-12-31) — spare-tyre cover + tailgate handle.**
+> User's ask: "the rear.png in refs is not like the one model shows — make
+> the model rear like that of the picture, with the tyre cover a little
+> right of the middle and a handle for opening the trunk." Refs:
+> `vehicle/refs/tank500/rear.png` + the 360 rear/quarter cards. Measured
+> off the press shot (≈344 px/m, lamp axis = x 0): cover centre (−0.128,
+> 1.05) R ≈ 0.38, plate 0.58 wide at band height, handle pocket x
+> 0.34..0.62 / y 1.00..1.13 (world +x = screen-LEFT from behind — cover
+> right, handle left, exactly the refs). Census (`diag-hatch.mjs`): the
+> asset's gate carries a chrome TRAPEZOID (Object_111, 55k tris) in the
+> middle — absent from every press ref — and the gate is layered (skin
+> −2.22..−2.33, lower bulge to −2.40, glass from y 1.35, bumper chrome
+> −2.405).
+>
+> - **H1:** trapezoid EMPTIED by a geometric rule (all-`Chrom` + bbox y
+>   0.85..1.20 + x span ≥ 0.8 + z.min ≤ −2.30 + |cx| ≤ 0.25 — unique
+>   match; `setIndex([])`, bbox stale on purpose).
+> - **H2:** cover = thin-rimmed dome SHELL of revolution: front
+>   z(r) = −2.48 + 0.105·(r/R)^1.8, thickness 0.24 centre → 0.015 rim;
+>   rim front −2.375 clears band/frame-lip/glass/lower bulge. Wears the
+>   CRASKA instance — repaints with the finish.
+> - **H3:** name plate `Chrom_nakladka` (E2 satin) follows the dome at
+>   y 1.21, chamfered ends. No lettering (honest gap — needs a texture).
+> - **H4:** keyhole — 5.5 cm `chernota` box below the plate.
+> - **H5:** handle = raycast-following pocket (chernota, dark on both
+>   finishes) + grab bar (Craska, paintable) at x 0.34..0.62.
+> - Pixel-caught bugs (`diag-hatch2/3.mjs`): pocket offset sign flipped
+>   (+0.006 buried it — outward is −z); first pocket material `Plastic`
+>   too light (vanished on Ivory); plate winding backwards (benign —
+>   chernota is DoubleSide).
+> - Verification: `probe-glb` at **15 checks** (cover Craska + centre +
+>   R + z.min; plate; keyhole; handle bar (0.48, 1.072); trapezoid
+>   leftovers 0); full suite green; `compare.mjs` re-run; j1–j6 captures
+>   — the cover reads as an external spare and the handle on BOTH
+>   finishes. Length now 4.897 m (spare +8.7 cm); centre z −0.043
+>   (inside the ±0.05 probe tolerance, tight).
+> - Honest gaps: no plate lettering; square pocket corners; generated
+>   revolve surface (smooth, not sculpted); trapezoid deletion
+>   irreversible without undoing surgery. Part C/E/F/G lists stand.
+>   UNCOMMITTED with Parts E + F + G, pending the user's word.
+
+**Housekeeping:** HEAD `a635c3f` (pushed — the GLB pivot, Parts B/C/D; the
+GLB itself stays git-ignored). UNCOMMITTED on top: Parts E + F + G + H
+(`vehicle/glb.js`, `vehicle/probe-glb.mjs`, this handoff). Pre-existing
+and staying out of commits: `cinema/subject.js` modified, `cinema/pitch.mjs`
+untracked. `docs/` edits local (this file + the plan doc are the
+exceptions — handoff is tracked, force-added; the plan doc is inside
+ignored `docs/`). `cinema/pitch.mp4` approved — never touch. Dev server
+`node serve.mjs 8000`.
 
 ## Environment / commands
 
